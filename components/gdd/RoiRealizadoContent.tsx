@@ -18,7 +18,7 @@ import { KpiWithAsset } from "@/components/ui/kpi-with-asset"
 import { KpiWithTimeline } from "@/components/ui/kpi-with-timeline"
 import type { GddRoiProyectadoRow, ROIDataPoint } from "@/data/gdd-roi-mock"
 import { useIsMobile } from "@/hooks/use-is-mobile"
-import type { RoiRealizado } from "@/lib/api/types"
+import type { Parque, RoiRealizado } from "@/lib/api/types"
 import { formatCurrency, formatRoiFromUsdResponsive } from "@/lib/format-currency"
 import { formatPeriodoLabel } from "@/lib/format-periodo"
 import type { BloqueIngresos } from "@/lib/ingresos-bloque"
@@ -33,17 +33,20 @@ interface RoiRealizadoContentProps {
   proyectadoData?: GddRoiProyectadoRow[]
   /** Escenarios de la curva: estimativos, encadenados desde el último valor real. */
   proyeccionMock: ROIDataPoint[]
+  /** Datos financieros cargados en el parque (monto invertido y plazo). */
+  parque?: Pick<Parque, "montoInvertidoUsd" | "plazoProyectoAnios">
 }
 
-export function RoiRealizadoContent({ roi, proyectadoData, proyeccionMock }: RoiRealizadoContentProps) {
+export function RoiRealizadoContent({ roi, proyectadoData, proyeccionMock, parque }: RoiRealizadoContentProps) {
   const searchParams = useSearchParams()
   const currency = (searchParams.get("currency") ?? "usd") as GddRoiCurrency
   const isMobile = useIsMobile()
   const [tablaTab, setTablaTab] = useState<"proyectado" | "historico">("historico")
 
   const data = roi.status === "ok" ? roi.data : null
-  const view = useMemo(() => (data ? buildRoiRealizadoView(data) : null), [data])
-  const historicoReal = useMemo(() => (data ? buildHistoricoRealRows(data) : undefined), [data])
+  const montoParque = parque?.montoInvertidoUsd ?? null
+  const view = useMemo(() => (data ? buildRoiRealizadoView(data, montoParque) : null), [data, montoParque])
+  const historicoReal = useMemo(() => (data ? buildHistoricoRealRows(data, montoParque) : undefined), [data, montoParque])
   const chart = useMemo(() => (data ? buildRoiChartData(data, proyeccionMock) : null), [data, proyeccionMock])
 
   if (roi.status === "error") return <BloqueConError titulo="el recupero de la inversión" />
@@ -93,7 +96,7 @@ export function RoiRealizadoContent({ roi, proyectadoData, proyeccionMock }: Roi
           bottomValue={fmtOrDash(pendiente)}
         />
 
-        {/* Payback, plazo y TIR proyectada: sin dato real (FR-018). */}
+        {/* Payback sin dato real (FR-018). TIR = TIR real: GET /roi/realizado → financiero.tirRealizada. */}
         <KpiWithTimeline
           label="Recupero Estimado"
           value={NO_DISPONIBLE}
@@ -107,10 +110,16 @@ export function RoiRealizadoContent({ roi, proyectadoData, proyeccionMock }: Roi
 
         <Card className="flex h-full min-h-0 flex-col bg-white p-6 shadow-xs ring-0 rounded-xl">
           <div className="grid min-h-0 flex-1 grid-cols-3 gap-4 lg:grid-cols-1 lg:gap-6 lg:content-between">
-            <KpiSecondaryMetric label="TIR" value={NO_DISPONIBLE} size="standard" className="min-w-0" />
+            <KpiSecondaryMetric
+              label="TIR"
+              value={view.tirRealizada.valor ?? NO_DISPONIBLE}
+              hint={view.tirRealizada.motivo ?? undefined}
+              size="standard"
+              className="min-w-0"
+            />
             <KpiSecondaryMetric
               label="Plazo"
-              value={NO_DISPONIBLE}
+              value={typeof parque?.plazoProyectoAnios === "number" ? `${parque.plazoProyectoAnios} años` : NO_DISPONIBLE}
               size="standard"
               className="min-w-0 lg:items-start lg:text-left items-center text-center"
             />

@@ -1,7 +1,13 @@
 import { describe, it, expect } from "vitest"
 
-import { buildHistoricoRealRows, buildRoiChartData, buildRoiRealizadoView } from "@/lib/roi-realizado"
-import type { MesRoiRealizado, RoiRealizado } from "@/lib/api/types"
+import {
+  buildHistoricoRealRows,
+  buildRoiChartData,
+  buildRoiRealizadoView,
+  formatTirPct,
+  motivoTirTexto,
+} from "@/lib/roi-realizado"
+import type { FinancieroRoi, MesRoiRealizado, RoiRealizado } from "@/lib/api/types"
 import type { ROIDataPoint } from "@/data/gdd-roi-mock"
 
 const mes = (over: Partial<MesRoiRealizado> & { periodo: string }): MesRoiRealizado => ({
@@ -14,6 +20,14 @@ const mes = (over: Partial<MesRoiRealizado> & { periodo: string }): MesRoiRealiz
   ...over,
 })
 
+const financiero = (over: Partial<FinancieroRoi> = {}): FinancieroRoi => ({
+  inversionInicialUsd: "1000.00",
+  plazoAnios: 20,
+  tirRealizada: { valorPct: 8.5, motivo: null },
+  tirProyectada: { valorPct: 14.52, motivo: null, escenario: null },
+  ...over,
+})
+
 function roi(over: Partial<RoiRealizado> = {}): RoiRealizado {
   return {
     parqueId: "p1",
@@ -21,6 +35,7 @@ function roi(over: Partial<RoiRealizado> = {}): RoiRealizado {
     fechaPuestaEnMarcha: "2024-03-01",
     inversionMeta: { valor: 1000, moneda: "USD", periodoRegistro: "2026-04" },
     sinInversionMeta: false,
+    financiero: financiero(),
     meses: [
       mes({ periodo: "2024-03", acumuladoUsd: "100.00", porcentajeRecuperado: 10 }),
       mes({ periodo: "2024-04", ingresoArs: "240000.00", ingresoUsd: "200.00", acumuladoUsd: "300.00", porcentajeRecuperado: 30 }),
@@ -148,5 +163,117 @@ describe("buildRoiChartData", () => {
 
   it("sin meses reales devuelve serie vacía", () => {
     expect(buildRoiChartData(roi({ meses: [] }), proy).data).toEqual([])
+  })
+})
+
+describe("monto invertido cargado en el parque (spec 016)", () => {
+  const sinMeta = () =>
+    roi({
+      inversionMeta: null,
+      sinInversionMeta: true,
+      resumen: { ...roi().resumen, pendienteUsd: null, porcentajeRecuperado: null },
+    })
+
+  it("sin registro de ROI en el backend, usa el monto del parque y calcula pendiente y porcentaje", () => {
+    const v = buildRoiRealizadoView(sinMeta(), 2000)
+    expect(v.totalInvertidoUsd).toBe(2000)
+    expect(v.sinInversionMeta).toBe(false)
+    expect(v.pendienteUsd).toBe(1700)
+    expect(v.porcentaje).toBe(15)
+    expect(v.timeline.pct).toBe(15)
+  })
+
+  it("el monto del parque tiene prioridad sobre la meta del backend si difieren", () => {
+    const v = buildRoiRealizadoView(roi(), 2000)
+    expect(v.totalInvertidoUsd).toBe(2000)
+    expect(v.pendienteUsd).toBe(1700)
+    expect(v.porcentaje).toBe(15)
+  })
+
+  it("si coincide con la meta del backend, se conservan sus valores", () => {
+    const v = buildRoiRealizadoView(roi(), 1000)
+    expect(v.pendienteUsd).toBe(700)
+    expect(v.porcentaje).toBe(30)
+  })
+
+  it("monto del parque null o 0 → cae a la meta del backend", () => {
+    expect(buildRoiRealizadoView(roi(), null).totalInvertidoUsd).toBe(1000)
+    expect(buildRoiRealizadoView(roi(), 0).totalInvertidoUsd).toBe(1000)
+    expect(buildRoiRealizadoView(sinMeta(), 0).sinInversionMeta).toBe(true)
+  })
+
+  it("el pendiente no baja de 0 si ya se recuperó más que el monto", () => {
+    expect(buildRoiRealizadoView(sinMeta(), 200).pendienteUsd).toBe(0)
+  })
+
+  it("el histórico recalcula el porcentaje por mes con el monto del parque", () => {
+    const filas = buildHistoricoRealRows(sinMeta(), 2000)
+    expect(filas[0].porcentaje).toBe(15)
+    expect(filas[1].porcentaje).toBe(5)
+  })
+
+  it("el histórico conserva el porcentaje del backend si el monto coincide o no se pasa", () => {
+    expect(buildHistoricoRealRows(roi(), 1000)[0].porcentaje).toBe(30)
+    expect(buildHistoricoRealRows(roi())[0].porcentaje).toBe(30)
+  })
+})
+
+describe("formatTirPct", () => {
+  it("formatea el porcentaje en es-AR con 2 decimales", () => {
+    expect(formatTirPct(14.52)).toBe("14,52 %")
+    expect(formatTirPct(8.5)).toBe("8,50 %")
+    expect(formatTirPct(-3.1)).toBe("-3,10 %")
+    expect(formatTirPct(0)).toBe("0,00 %")
+  })
+})
+
+describe("motivoTirTexto", () => {
+  it("traduce cada motivo del backend", () => {
+    expect(motivoTirTexto("SIN_INVERSION")).toMatch(/inversi/i)
+    expect(motivoTirTexto("SIN_PLAZO")).toMatch(/plazo/i)
+    expect(motivoTirTexto("SIN_INGRESOS")).toMatch(/ingresos/i)
+    expect(motivoTirTexto("SIN_GENERACION_ESTIMADA")).toMatch(/generaci/i)
+    expect(motivoTirTexto("SIN_TARIFA_BASE")).toMatch(/tarifa/i)
+    expect(motivoTirTexto("SIN_RAIZ")).toMatch(/rango/i)
+    expect(motivoTirTexto("SOLO_PARQUE")).toMatch(/parque/i)
+  })
+
+  it("null → null", () => {
+    expect(motivoTirTexto(null)).toBeNull()
+  })
+})
+
+describe("buildRoiRealizadoView — TIR", () => {
+  it("expone TIR proyectada y real formateadas, sin motivo", () => {
+    const v = buildRoiRealizadoView(roi())
+    expect(v.tirProyectada).toEqual({ valor: "14,52 %", motivo: null })
+    expect(v.tirRealizada).toEqual({ valor: "8,50 %", motivo: null })
+  })
+
+  it("sin valor: devuelve el motivo traducido", () => {
+    const v = buildRoiRealizadoView(
+      roi({
+        financiero: financiero({
+          tirRealizada: { valorPct: null, motivo: "SIN_RAIZ" },
+          tirProyectada: { valorPct: null, motivo: "SIN_PLAZO", escenario: null },
+        }),
+      })
+    )
+    expect(v.tirRealizada.valor).toBeNull()
+    expect(v.tirRealizada.motivo).toBe(motivoTirTexto("SIN_RAIZ"))
+    expect(v.tirProyectada.valor).toBeNull()
+    expect(v.tirProyectada.motivo).toBe(motivoTirTexto("SIN_PLAZO"))
+  })
+
+  it("TIR calculable con valor 0 se muestra (no es 'sin dato')", () => {
+    const v = buildRoiRealizadoView(roi({ financiero: financiero({ tirRealizada: { valorPct: 0, motivo: null } }) }))
+    expect(v.tirRealizada.valor).toBe("0,00 %")
+  })
+
+  it("respuesta antigua sin `financiero`: ambas TIR quedan sin valor y sin romper", () => {
+    const sinFinanciero = { ...roi(), financiero: undefined } as unknown as RoiRealizado
+    const v = buildRoiRealizadoView(sinFinanciero)
+    expect(v.tirRealizada).toEqual({ valor: null, motivo: null })
+    expect(v.tirProyectada).toEqual({ valor: null, motivo: null })
   })
 })

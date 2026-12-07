@@ -275,7 +275,17 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "Lista de proyectos"
+            "description": "Lista de proyectos, cada uno con sus parques y su foto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProyectoResponseDto"
+                  }
+                }
+              }
+            }
           },
           "401": {
             "description": "No autenticado"
@@ -311,7 +321,14 @@
         },
         "responses": {
           "201": {
-            "description": "Parque creado"
+            "description": "Parque creado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParqueResponseDto"
+                }
+              }
+            }
           },
           "400": {
             "description": "Datos inválidos"
@@ -335,6 +352,63 @@
       }
     },
     "/parques/{id}": {
+      "patch": {
+        "description": "Solo cambian los campos enviados. `null` borra los campos opcionales.",
+        "operationId": "ParquesController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateParqueDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Parque actualizado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParqueResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Datos inválidos o sin cambios"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Sin permisos (requiere HINS_ADMIN)"
+          },
+          "404": {
+            "description": "Parque no encontrado"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Actualizar parcialmente un parque",
+        "tags": [
+          "parques"
+        ]
+      },
       "get": {
         "operationId": "ParquesController_findOne",
         "parameters": [
@@ -349,7 +423,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Parque encontrado"
+            "description": "Parque encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParqueResponseDto"
+                }
+              }
+            }
           },
           "401": {
             "description": "No autenticado"
@@ -372,6 +453,162 @@
         ]
       }
     },
+    "/parques/{id}/foto": {
+      "put": {
+        "description": "Se envía el archivo como `multipart/form-data` en el campo `foto` (JPEG, PNG o WebP, máximo 5 MB). El parque se crea primero con `POST /parques` (JSON) y la foto se sube después con este endpoint. Si ya tenía foto, se reemplaza. Responde el parque actualizado: `fotoUrl` pasa a ser la ruta de `GET /parques/{id}/foto`.\n\nEjemplo con fetch:\n```js\nconst form = new FormData();\nform.append(\"foto\", fileInput.files[0]);\nawait fetch(`/parques/${id}/foto`, { method: \"PUT\", headers: { Authorization: `Bearer ${token}` }, body: form });\n```\nNo fijar el header `Content-Type`: el navegador agrega el boundary solo.",
+        "operationId": "ParqueFotoController_upload",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/SubirFotoParqueDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Foto guardada. Devuelve el parque con `fotoUrl` actualizada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParqueResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Falta el campo `foto`, el archivo está vacío o no es JPEG, PNG ni WebP"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Sin permisos (requiere HINS_ADMIN)"
+          },
+          "404": {
+            "description": "Parque no encontrado"
+          },
+          "413": {
+            "description": "La foto supera los 5 MB"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Subir o reemplazar la foto del parque",
+        "tags": [
+          "parques"
+        ]
+      },
+      "get": {
+        "description": "Devuelve el archivo (`image/jpeg`, `image/png` o `image/webp`). Requiere el header `Authorization`, por lo que no sirve como `src` directo de un `<img>`: pedirla con fetch y mostrarla con un object URL.\n\n```js\nconst res = await fetch(`/parques/${id}/foto`, { headers: { Authorization: `Bearer ${token}` } });\nimg.src = URL.createObjectURL(await res.blob());\n```\nEl campo `fotoUrl` del parque ya trae esta ruta con `?v=` para evitar caché vieja al reemplazar la foto.",
+        "operationId": "ParqueFotoController_download",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Archivo de imagen",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Sin permisos"
+          },
+          "404": {
+            "description": "Parque no encontrado o sin foto"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Obtener la imagen de la foto del parque",
+        "tags": [
+          "parques"
+        ]
+      },
+      "delete": {
+        "description": "Deja el parque sin foto (`fotoUrl` en null).",
+        "operationId": "ParqueFotoController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Foto eliminada"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Sin permisos (requiere HINS_ADMIN)"
+          },
+          "404": {
+            "description": "Parque no encontrado o sin foto"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Eliminar la foto del parque",
+        "tags": [
+          "parques"
+        ]
+      }
+    },
     "/proyectos/{proyectoId}/parques": {
       "get": {
         "operationId": "ProyectoParquesController_findAll",
@@ -387,7 +624,17 @@
         ],
         "responses": {
           "200": {
-            "description": "Lista de parques del proyecto"
+            "description": "Lista de parques del proyecto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ParqueResponseDto"
+                  }
+                }
+              }
+            }
           },
           "401": {
             "description": "No autenticado"
@@ -1040,7 +1287,7 @@
     },
     "/parques/{parqueId}/roi/realizado": {
       "get": {
-        "description": "Convierte a USD el ingreso mensual (medidor principal del parque, o medidores del socio con `socioId`) con el tipo de cambio REAL del mes y lo acumula contra la inversión meta del registro de ROI más reciente. Es complementario al `creditoAcumulado` cargado a mano, que no se modifica.",
+        "description": "Convierte a USD el ingreso mensual (medidor principal del parque, o medidores del socio con `socioId`) con el tipo de cambio REAL del mes y lo acumula contra la inversión meta del registro de ROI más reciente. Es complementario al `creditoAcumulado` cargado a mano, que no se modifica. `financiero` devuelve la inversión inicial y el plazo del parque y dos TIR anuales: la realizada (ingresos reales en USD desde la puesta en marcha) y la proyectada (generación estimada × tarifa promedio realizada, con degradación y costos operativos, a lo largo del plazo; admite `escenarioId`). Las TIR solo se calculan para el parque, no por socio.",
         "operationId": "RoiController_realizado",
         "parameters": [
           {
@@ -1069,6 +1316,15 @@
               "example": "2026-04",
               "type": "string"
             }
+          },
+          {
+            "name": "escenarioId",
+            "required": false,
+            "in": "query",
+            "description": "Escenario de proyección del parque (`/parques/{id}/escenarios`) que aplica su variación de tarifa y su PVsyst a `financiero.tirProyectada`. Solo afecta la TIR proyectada.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -1092,7 +1348,7 @@
             "description": "Sin permisos (requiere HINS_ADMIN, GDD_OWNER o AGC)"
           },
           "404": {
-            "description": "Parque o socio inexistente"
+            "description": "Parque, socio o escenario inexistente"
           }
         },
         "security": [
@@ -2695,6 +2951,448 @@
         "summary": "Eliminar una versión de tarifa vigente o futura",
         "tags": [
           "tarifas"
+        ]
+      }
+    },
+    "/parques/{parqueId}/generacion-estimada": {
+      "get": {
+        "description": "Ordenada por año y mes.",
+        "operationId": "GeneracionEstimadaController_findAll",
+        "parameters": [
+          {
+            "name": "parqueId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "anio",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Generación estimada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GeneracionEstimadaResponseDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Sin permisos"
+          },
+          "404": {
+            "description": "Parque no encontrado"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Listar la generación estimada mensual del parque",
+        "tags": [
+          "proyecciones"
+        ]
+      },
+      "put": {
+        "description": "Todo o nada: si un registro es inválido no se guarda ninguno. Un (año, mes) existente se reemplaza; los meses que no vienen no se tocan. No admite períodos anteriores al inicio de operaciones. Devuelve toda la generación estimada del parque.",
+        "operationId": "GeneracionEstimadaController_upsert",
+        "parameters": [
+          {
+            "name": "parqueId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CargarGeneracionEstimadaDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Generación estimada completa del parque",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GeneracionEstimadaResponseDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Lote inválido"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Sin permisos (requiere HINS_ADMIN)"
+          },
+          "404": {
+            "description": "Parque no encontrado"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Cargar generación estimada de varios meses",
+        "tags": [
+          "proyecciones"
+        ]
+      }
+    },
+    "/parques/{parqueId}/generacion-estimada/{anio}/{mes}": {
+      "delete": {
+        "operationId": "GeneracionEstimadaController_remove",
+        "parameters": [
+          {
+            "name": "parqueId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "anio",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "mes",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Eliminado"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Sin permisos (requiere HINS_ADMIN)"
+          },
+          "404": {
+            "description": "Parque o registro no encontrado"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Eliminar la generación estimada de un mes",
+        "tags": [
+          "proyecciones"
+        ]
+      }
+    },
+    "/parques/{parqueId}/escenarios": {
+      "get": {
+        "operationId": "EscenariosController_findAll",
+        "parameters": [
+          {
+            "name": "parqueId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EscenarioResponseDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Sin permisos"
+          },
+          "404": {
+            "description": "Parque no encontrado"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Listar los escenarios de proyección del parque",
+        "tags": [
+          "proyecciones"
+        ]
+      },
+      "post": {
+        "operationId": "EscenariosController_create",
+        "parameters": [
+          {
+            "name": "parqueId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CrearEscenarioDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EscenarioResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Sin permisos (requiere HINS_ADMIN)"
+          },
+          "404": {
+            "description": "Parque no encontrado"
+          },
+          "409": {
+            "description": "Ya existe un escenario con ese nombre en el parque"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Crear un escenario de proyección",
+        "tags": [
+          "proyecciones"
+        ]
+      }
+    },
+    "/parques/{parqueId}/escenarios/{id}": {
+      "get": {
+        "operationId": "EscenariosController_findOne",
+        "parameters": [
+          {
+            "name": "parqueId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EscenarioResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Sin permisos"
+          },
+          "404": {
+            "description": "Parque o escenario no encontrado"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Obtener un escenario de proyección",
+        "tags": [
+          "proyecciones"
+        ]
+      },
+      "patch": {
+        "operationId": "EscenariosController_update",
+        "parameters": [
+          {
+            "name": "parqueId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActualizarEscenarioDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EscenarioResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Datos inválidos o sin cambios"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Sin permisos (requiere HINS_ADMIN)"
+          },
+          "404": {
+            "description": "Parque o escenario no encontrado"
+          },
+          "409": {
+            "description": "Ya existe un escenario con ese nombre en el parque"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Actualizar parcialmente un escenario",
+        "tags": [
+          "proyecciones"
+        ]
+      },
+      "delete": {
+        "operationId": "EscenariosController_remove",
+        "parameters": [
+          {
+            "name": "parqueId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Eliminado"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Sin permisos (requiere HINS_ADMIN)"
+          },
+          "404": {
+            "description": "Parque o escenario no encontrado"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Eliminar un escenario de proyección",
+        "tags": [
+          "proyecciones"
         ]
       }
     },
@@ -4404,7 +5102,7 @@
   },
   "info": {
     "title": "HINS Backend API",
-    "description": "Documentación interactiva de la API de HINS Backend (parques, energía, ROI, mantenimiento, socios, proyectos, usuarios, dispositivos, alarmas, sincronización, registros, tarifas, costos, tipos de cambio, esquemas tarifarios, ingresos de energía).",
+    "description": "Documentación interactiva de la API de HINS Backend (parques, energía, ROI, mantenimiento, socios, proyectos, usuarios, dispositivos, alarmas, sincronización, registros, tarifas, costos, tipos de cambio, esquemas tarifarios, ingresos de energía, proyecciones: generación estimada y escenarios).",
     "version": "0.0.1",
     "contact": {}
   },
@@ -4515,6 +5213,76 @@
           "ubicacion"
         ]
       },
+      "ParqueResumenDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "nombreExterno": {
+            "type": "string",
+            "nullable": true
+          },
+          "fotoUrl": {
+            "type": "string",
+            "nullable": true,
+            "example": "/parques/0b6f.../foto?v=1767225600000",
+            "description": "Ruta de la foto del parque (null si no tiene). Requiere Bearer token: obtener con GET y mostrar vía blob/object URL."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "ProyectoResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "modelo": {
+            "type": "string",
+            "enum": [
+              "GDD",
+              "GDC",
+              "GDCV"
+            ]
+          },
+          "ubicacion": {
+            "type": "string"
+          },
+          "fechaAlta": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "activo": {
+            "type": "boolean"
+          },
+          "imageUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "parques": {
+            "description": "Parques del proyecto con su foto",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ParqueResumenDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "nombre",
+          "modelo",
+          "ubicacion",
+          "fechaAlta",
+          "activo",
+          "parques"
+        ]
+      },
       "CreateParqueDto": {
         "type": "object",
         "properties": {
@@ -4524,17 +5292,268 @@
           },
           "potenciaTotalKwp": {
             "type": "number",
-            "description": "Potencia total instalada, en kWp"
+            "description": "Capacidad instalada (kWp)"
+          },
+          "inicioOperaciones": {
+            "type": "string",
+            "example": "2024-03",
+            "description": "Mes y año de inicio de operaciones (YYYY-MM). Se guarda como el primer día del mes en hora de Argentina. Obligatorio si no se envía fechaPuestaEnMarcha."
           },
           "fechaPuestaEnMarcha": {
             "type": "string",
-            "description": "Fecha de puesta en marcha del parque (ISO 8601)"
+            "deprecated": true,
+            "description": "Formato anterior (ISO 8601). Si también se envía inicioOperaciones, este último tiene prioridad."
+          },
+          "nombreExterno": {
+            "type": "string",
+            "description": "Nombre del parque (1 a 200 caracteres)"
+          },
+          "potenciaAcopleKw": {
+            "type": "number",
+            "description": "Potencia de acople (kW), mayor o igual a 0"
+          },
+          "equipamiento": {
+            "type": "string",
+            "description": "Equipamiento (texto libre, hasta 2000 caracteres)"
+          },
+          "montoInvertidoUsd": {
+            "type": "number",
+            "description": "Monto total invertido (USD), mayor o igual a 0"
+          },
+          "plazoProyectoAnios": {
+            "type": "number",
+            "description": "Plazo del proyecto en años enteros (1 a 100)"
+          },
+          "costosOperativosAnualesUsd": {
+            "type": "number",
+            "description": "Costos operativos anuales (USD), mayor o igual a 0"
+          },
+          "incrementoAnualCostosPct": {
+            "type": "number",
+            "description": "Incremento anual de costos operativos (%), de -100 a 1000"
+          },
+          "degradacionAnualPct": {
+            "type": "number",
+            "description": "Degradación anual de la generación (%), de 0 a 100"
+          },
+          "direccion": {
+            "type": "string"
+          },
+          "latitud": {
+            "type": "number",
+            "description": "De -90 a 90"
+          },
+          "longitud": {
+            "type": "number",
+            "description": "De -180 a 180"
+          },
+          "contactoNombre": {
+            "type": "string"
+          },
+          "contactoInfo": {
+            "type": "string"
           }
         },
         "required": [
           "proyectoId",
+          "potenciaTotalKwp"
+        ]
+      },
+      "ParqueResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "proyectoId": {
+            "type": "string",
+            "nullable": true
+          },
+          "nombreExterno": {
+            "type": "string",
+            "nullable": true,
+            "description": "Nombre del parque"
+          },
+          "potenciaTotalKwp": {
+            "type": "number",
+            "description": "Capacidad instalada (kWp)"
+          },
+          "potenciaAcopleKw": {
+            "type": "number",
+            "nullable": true,
+            "description": "Potencia de acople (kW)"
+          },
+          "fechaPuestaEnMarcha": {
+            "format": "date-time",
+            "type": "string",
+            "description": "Inicio de operaciones como instante exacto"
+          },
+          "inicioOperaciones": {
+            "type": "string",
+            "example": "2024-03",
+            "description": "Mes y año de inicio de operaciones (YYYY-MM, hora Argentina)"
+          },
+          "equipamiento": {
+            "type": "string",
+            "nullable": true,
+            "description": "Equipamiento (texto libre, hasta 2000 caracteres)"
+          },
+          "numeroMedidor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Número de serie del medidor principal; null si no tiene"
+          },
+          "fotoUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Ruta de la foto (GET /parques/{id}/foto, con Bearer). La fija el servidor al subir la foto; null si no tiene. Para subirla: PUT /parques/{id}/foto (multipart)."
+          },
+          "montoInvertidoUsd": {
+            "type": "number",
+            "nullable": true,
+            "description": "Monto total invertido (USD)"
+          },
+          "plazoProyectoAnios": {
+            "type": "number",
+            "nullable": true,
+            "description": "Plazo del proyecto (años)"
+          },
+          "costosOperativosAnualesUsd": {
+            "type": "number",
+            "nullable": true,
+            "description": "Costos operativos anuales (USD)"
+          },
+          "incrementoAnualCostosPct": {
+            "type": "number",
+            "nullable": true,
+            "description": "Incremento anual de costos operativos (%)"
+          },
+          "degradacionAnualPct": {
+            "type": "number",
+            "nullable": true,
+            "description": "Degradación anual de la generación (%)"
+          },
+          "stationExternalId": {
+            "type": "string",
+            "nullable": true
+          },
+          "direccion": {
+            "type": "string",
+            "nullable": true
+          },
+          "latitud": {
+            "type": "number",
+            "nullable": true
+          },
+          "longitud": {
+            "type": "number",
+            "nullable": true
+          },
+          "contactoNombre": {
+            "type": "string",
+            "nullable": true
+          },
+          "contactoInfo": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
           "potenciaTotalKwp",
-          "fechaPuestaEnMarcha"
+          "fechaPuestaEnMarcha",
+          "inicioOperaciones"
+        ]
+      },
+      "UpdateParqueDto": {
+        "type": "object",
+        "properties": {
+          "nombreExterno": {
+            "type": "string",
+            "description": "Nombre del parque (1 a 200 caracteres). No admite null."
+          },
+          "potenciaTotalKwp": {
+            "type": "number",
+            "description": "Capacidad instalada (kWp), mayor que 0. No admite null."
+          },
+          "inicioOperaciones": {
+            "type": "string",
+            "example": "2024-03",
+            "description": "Mes y año de inicio de operaciones (YYYY-MM). No admite null."
+          },
+          "potenciaAcopleKw": {
+            "type": "number",
+            "nullable": true,
+            "description": "Potencia de acople (kW), mayor o igual a 0. Opcional. Enviar null para borrar el valor; omitirlo lo deja igual."
+          },
+          "equipamiento": {
+            "type": "string",
+            "nullable": true,
+            "description": "Equipamiento, hasta 2000 caracteres. Opcional. Enviar null para borrar el valor; omitirlo lo deja igual."
+          },
+          "montoInvertidoUsd": {
+            "type": "number",
+            "nullable": true,
+            "description": "Monto total invertido (USD), mayor o igual a 0. Opcional. Enviar null para borrar el valor; omitirlo lo deja igual."
+          },
+          "plazoProyectoAnios": {
+            "type": "number",
+            "nullable": true,
+            "description": "Plazo del proyecto en años enteros (1 a 100). Opcional. Enviar null para borrar el valor; omitirlo lo deja igual."
+          },
+          "costosOperativosAnualesUsd": {
+            "type": "number",
+            "nullable": true,
+            "description": "Costos operativos anuales (USD), mayor o igual a 0. Opcional. Enviar null para borrar el valor; omitirlo lo deja igual."
+          },
+          "incrementoAnualCostosPct": {
+            "type": "number",
+            "nullable": true,
+            "description": "Incremento anual de costos operativos (%), de -100 a 1000. Opcional. Enviar null para borrar el valor; omitirlo lo deja igual."
+          },
+          "degradacionAnualPct": {
+            "type": "number",
+            "nullable": true,
+            "description": "Degradación anual (%), de 0 a 100. Opcional. Enviar null para borrar el valor; omitirlo lo deja igual."
+          },
+          "direccion": {
+            "type": "string",
+            "nullable": true,
+            "description": "Opcional. Enviar null para borrar el valor; omitirlo lo deja igual."
+          },
+          "latitud": {
+            "type": "number",
+            "nullable": true,
+            "description": "De -90 a 90. Opcional. Enviar null para borrar el valor; omitirlo lo deja igual."
+          },
+          "longitud": {
+            "type": "number",
+            "nullable": true,
+            "description": "De -180 a 180. Opcional. Enviar null para borrar el valor; omitirlo lo deja igual."
+          },
+          "contactoNombre": {
+            "type": "string",
+            "nullable": true,
+            "description": "Opcional. Enviar null para borrar el valor; omitirlo lo deja igual."
+          },
+          "contactoInfo": {
+            "type": "string",
+            "nullable": true,
+            "description": "Opcional. Enviar null para borrar el valor; omitirlo lo deja igual."
+          }
+        }
+      },
+      "SubirFotoParqueDto": {
+        "type": "object",
+        "properties": {
+          "foto": {
+            "type": "string",
+            "format": "binary",
+            "description": "Archivo de imagen en el campo `foto`. JPEG, PNG o WebP, máximo 5 MB. El formato se valida por el contenido del archivo, no por la extensión."
+          }
+        },
+        "required": [
+          "foto"
         ]
       },
       "UltimaEjecucionDto": {
@@ -5081,6 +6100,129 @@
           "periodoRegistro"
         ]
       },
+      "TirDto": {
+        "type": "object",
+        "properties": {
+          "valorPct": {
+            "type": "number",
+            "nullable": true,
+            "example": 14.52,
+            "description": "TIR anual en %; null si no se pudo calcular"
+          },
+          "motivo": {
+            "type": "string",
+            "enum": [
+              "SIN_INVERSION",
+              "SIN_PLAZO",
+              "SIN_INGRESOS",
+              "SIN_GENERACION_ESTIMADA",
+              "SIN_TARIFA_BASE",
+              "SIN_RAIZ",
+              "SOLO_PARQUE"
+            ],
+            "nullable": true,
+            "description": "Por qué no se calculó (null si hay valor). SIN_RAIZ: la TIR queda fuera de -99% o +1000% por período (p. ej. ingresos reales muy bajos frente a la inversión)"
+          }
+        },
+        "required": [
+          "valorPct",
+          "motivo"
+        ]
+      },
+      "EscenarioAplicadoDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "nombre": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nombre"
+        ]
+      },
+      "TirProyectadaDto": {
+        "type": "object",
+        "properties": {
+          "valorPct": {
+            "type": "number",
+            "nullable": true,
+            "example": 14.52,
+            "description": "TIR anual en %; null si no se pudo calcular"
+          },
+          "motivo": {
+            "type": "string",
+            "enum": [
+              "SIN_INVERSION",
+              "SIN_PLAZO",
+              "SIN_INGRESOS",
+              "SIN_GENERACION_ESTIMADA",
+              "SIN_TARIFA_BASE",
+              "SIN_RAIZ",
+              "SOLO_PARQUE"
+            ],
+            "nullable": true,
+            "description": "Por qué no se calculó (null si hay valor). SIN_RAIZ: la TIR queda fuera de -99% o +1000% por período (p. ej. ingresos reales muy bajos frente a la inversión)"
+          },
+          "escenario": {
+            "nullable": true,
+            "description": "Escenario aplicado (query `escenarioId`), si hubo",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EscenarioAplicadoDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "valorPct",
+          "motivo",
+          "escenario"
+        ]
+      },
+      "FinancieroRoiDto": {
+        "type": "object",
+        "properties": {
+          "inversionInicialUsd": {
+            "type": "string",
+            "nullable": true,
+            "example": "4500000.00",
+            "description": "Monto invertido del parque (USD)"
+          },
+          "plazoAnios": {
+            "type": "number",
+            "nullable": true,
+            "example": 20,
+            "description": "Plazo del proyecto (años)"
+          },
+          "tirRealizada": {
+            "description": "Flujos mensuales reales en USD desde la puesta en marcha, anualizada",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TirDto"
+              }
+            ]
+          },
+          "tirProyectada": {
+            "description": "Flujo anual proyectado durante el plazo: generación estimada (12 meses) con degradación × tarifa promedio realizada − costos operativos con incremento anual",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TirProyectadaDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "inversionInicialUsd",
+          "plazoAnios",
+          "tirRealizada",
+          "tirProyectada"
+        ]
+      },
       "TipoCambioAplicadoDto": {
         "type": "object",
         "properties": {
@@ -5236,6 +6378,9 @@
             "type": "boolean",
             "description": "true si no hay registro de ROI aplicable (no hay inversión meta)"
           },
+          "financiero": {
+            "$ref": "#/components/schemas/FinancieroRoiDto"
+          },
           "meses": {
             "description": "Un item por mes desde el de la puesta en marcha hasta `hasta`, con 0 donde no hubo ingresos",
             "type": "array",
@@ -5253,6 +6398,7 @@
           "fechaPuestaEnMarcha",
           "inversionMeta",
           "sinInversionMeta",
+          "financiero",
           "meses",
           "resumen"
         ]
@@ -6426,6 +7572,164 @@
           "vigenteDesde": {
             "type": "string",
             "description": "Nueva fecha de vigencia (YYYY-MM-DD). Solo en versiones futuras; debe ser posterior a hoy y quedar entre las versiones vecinas"
+          }
+        }
+      },
+      "GeneracionEstimadaResponseDto": {
+        "type": "object",
+        "properties": {
+          "anio": {
+            "type": "number",
+            "example": 2024
+          },
+          "mes": {
+            "type": "number",
+            "example": 3
+          },
+          "energiaKwh": {
+            "type": "number",
+            "example": 41250.5,
+            "description": "Energía estimada (kWh)"
+          },
+          "anteriorAInicioOperaciones": {
+            "type": "boolean",
+            "description": "true si el período es anterior al inicio de operaciones actual del parque (conviene corregirlo)"
+          }
+        },
+        "required": [
+          "anio",
+          "mes",
+          "energiaKwh",
+          "anteriorAInicioOperaciones"
+        ]
+      },
+      "RegistroGeneracionDto": {
+        "type": "object",
+        "properties": {
+          "anio": {
+            "type": "number",
+            "example": 2024,
+            "minimum": 2000,
+            "maximum": 2100
+          },
+          "mes": {
+            "type": "number",
+            "example": 3,
+            "minimum": 1,
+            "maximum": 12
+          },
+          "energiaKwh": {
+            "type": "number",
+            "example": 41250.5,
+            "minimum": 0,
+            "description": "Energía estimada del mes (kWh)"
+          }
+        },
+        "required": [
+          "anio",
+          "mes",
+          "energiaKwh"
+        ]
+      },
+      "CargarGeneracionEstimadaDto": {
+        "type": "object",
+        "properties": {
+          "registros": {
+            "minItems": 1,
+            "maxItems": 120,
+            "description": "Registros a guardar. Se valida el lote completo: si uno es inválido no se guarda ninguno. Un (año, mes) ya existente se reemplaza; los meses que no vienen no se tocan.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegistroGeneracionDto"
+            }
+          }
+        },
+        "required": [
+          "registros"
+        ]
+      },
+      "EscenarioResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "parqueId": {
+            "type": "string"
+          },
+          "nombre": {
+            "type": "string",
+            "example": "Base"
+          },
+          "variacionTarifaPct": {
+            "type": "number",
+            "example": 3,
+            "description": "Variación de tarifa (%): positivo = incremento, negativo = decremento"
+          },
+          "pvsystPct": {
+            "type": "number",
+            "example": 100,
+            "description": "Porcentaje PVsyst"
+          }
+        },
+        "required": [
+          "id",
+          "parqueId",
+          "nombre",
+          "variacionTarifaPct",
+          "pvsystPct"
+        ]
+      },
+      "CrearEscenarioDto": {
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "example": "Base",
+            "description": "Nombre del escenario (1 a 100 caracteres). Único dentro del parque sin distinguir mayúsculas."
+          },
+          "variacionTarifaPct": {
+            "type": "number",
+            "example": 3,
+            "minimum": -100,
+            "maximum": 1000,
+            "description": "Variación de tarifa (%): positivo = incremento, negativo = decremento"
+          },
+          "pvsystPct": {
+            "type": "number",
+            "example": 100,
+            "minimum": 0,
+            "maximum": 200,
+            "description": "Porcentaje PVsyst aplicado a la generación estimada (100 = tal cual)"
+          }
+        },
+        "required": [
+          "nombre",
+          "variacionTarifaPct",
+          "pvsystPct"
+        ]
+      },
+      "ActualizarEscenarioDto": {
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "example": "Base",
+            "description": "Nombre del escenario (1 a 100 caracteres). Único dentro del parque sin distinguir mayúsculas."
+          },
+          "variacionTarifaPct": {
+            "type": "number",
+            "example": 3,
+            "minimum": -100,
+            "maximum": 1000,
+            "description": "Variación de tarifa (%): positivo = incremento, negativo = decremento"
+          },
+          "pvsystPct": {
+            "type": "number",
+            "example": 100,
+            "minimum": 0,
+            "maximum": 200,
+            "description": "Porcentaje PVsyst aplicado a la generación estimada (100 = tal cual)"
           }
         }
       },
