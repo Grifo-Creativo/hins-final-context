@@ -7,10 +7,12 @@ import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { ConsumptionHistoryTable } from "@/components/gdd/ConsumptionHistoryTable"
 import { DailyEnergyTotalsBlock } from "@/components/charts/DailyEnergyTotalsBlock"
+import { MonthlyEnergyBlock } from "@/components/charts/MonthlyEnergyBlock"
 import { ParkEnergyBarChart } from "@/components/charts/ParkEnergyBarChart"
 import { CHART_RANGE_TABS } from "@/components/gdd/chart-range-options"
 import { CardWithResponsiveTabs } from "@/components/ui/card-with-responsive-tabs"
 import { ParkDetailsCard } from "@/components/ui/park-details-card"
+import { rutaFotoParque } from "@/lib/foto-parque"
 import { GDD_PERFORMANCE_TOP_ROW_GRID } from "@/components/ui/performance-placeholder-card"
 import { KpiPrimary } from "@/components/ui/kpi-primary"
 import { KpiSecondary } from "@/components/ui/kpi-secondary"
@@ -82,6 +84,12 @@ interface ParkPerformanceViewProps {
    */
   registroDimmsMesActual: RegistroDimmsMesActual
   /**
+   * Registros crudos del medidor principal de todo `periodoActual` — fuente de
+   * las barras por día de 1M (specs/017-energia-nominal-barras-mes). `null` =
+   * falló la consulta; `[]` = sin medidor o sin registros.
+   */
+  registrosDimmsMesDetalle: RegistroMedidorPrincipal[] | null
+  /**
    * Consolidados DIMMs por mes, uno por período visible en el rango de
    * gráfico (6M/1A) — fuente principal de la comparativa del gráfico.
    */
@@ -98,6 +106,7 @@ export function ParkPerformanceView({
   registrosEnergiaDiaria,
   periodoActual,
   registroDimmsMesActual,
+  registrosDimmsMesDetalle,
   registrosDimmsPorRango,
   ingresosKpis,
   ingresosMensuales,
@@ -140,15 +149,6 @@ export function ParkPerformanceView({
   const comparativeChartData = useMemo(() => {
     if (period === "1d" || registrosEnergia === null) {
       return []
-    }
-    if (period === "1m") {
-      return [
-        {
-          label: comparativaMesActual.label,
-          dimmsKwh: comparativaMesActual.dimmsKwh,
-          huaweiKwh: comparativaMesActual.huaweiKwh,
-        },
-      ]
     }
     const slice = period === "6m" ? -6 : period === "1a" ? -12 : undefined
     return slice ? comparativaChartRows.slice(slice) : comparativaChartRows
@@ -216,7 +216,8 @@ export function ParkPerformanceView({
       <UltimaActualizacion ultimoIngresoCalculadoEn={cobertura?.ultimoIngresoCalculadoEn} />
       <div className={GDD_PERFORMANCE_TOP_ROW_GRID}>
         <ParkDetailsCard
-          imageSrc={gddParkDetails.imageSrc}
+          imageSrc={rutaFotoParque(parque.id, parque.fotoUrl) ?? gddParkDetails.imageSrc}
+          imageFallbackSrc={gddParkDetails.imageSrc}
           imageAlt={gddParkDetails.imageAlt}
           metrics={parqueToDetailsMetrics(parque)}
           className="h-full"
@@ -255,6 +256,15 @@ export function ParkPerformanceView({
                 />
               </div>
             )
+          ) : period === "1m" ? (
+            <MonthlyEnergyBlock
+              parqueId={parque.id}
+              today={today}
+              periodoActual={periodoActual}
+              registrosDiariosActual={registrosEnergiaDiaria}
+              registrosDimmsActual={registrosDimmsMesDetalle}
+              className="h-full min-h-[300px]"
+            />
           ) : energiaLoadFailed ? (
             <div className="flex min-h-[300px] w-full flex-1 flex-col items-center justify-center gap-3 text-center">
               <p className="text-sm text-muted-foreground">

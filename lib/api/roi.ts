@@ -14,7 +14,7 @@ export async function registrarRoi(parqueId: string, dto: RegistrarRoiDto): Prom
 /** ROI realizado en USD a partir de ingresos reales (alcance PARQUE) — FR-012. */
 export async function getRoiRealizado(
   parqueId: string,
-  params: { socioId?: string; hasta?: string } = {}
+  params: { socioId?: string; hasta?: string; escenarioId?: string } = {}
 ): Promise<RoiRealizado | null> {
   return apiFetch<RoiRealizado>(`/parques/${parqueId}/roi/realizado${buildQuery(params)}`)
 }
