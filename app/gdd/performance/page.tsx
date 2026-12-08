@@ -180,6 +180,7 @@ export default async function GddPerformancePage({ searchParams }: GddPerformanc
       <GddPageHeading edicion={edicion} />
       <GddPerformanceView
         parque={context.parque}
+        puedeEditar={edicion.puedeEditar}
         registrosEnergia={registrosEnergia}
         registrosEnergiaDiaria={registrosEnergiaDiaria}
         periodoActual={periodoActual}

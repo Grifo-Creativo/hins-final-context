@@ -3,7 +3,7 @@
 
 import { useState } from "react"
 import Image from "next/image"
-import { ServerCrashIcon } from "lucide-react"
+import { CameraIcon, InfoIcon, ServerCrashIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { CardWithContent } from "@/components/ui/card-with-content"
@@ -37,6 +37,10 @@ export type ParkDetailsCardProps = {
   imageHeight?: number
   /** Detalle técnico del equipamiento — botón en footer abre dialog. */
   equipmentDetail?: ParkEquipmentDetail
+  /** Spec 018: muestra el botón de cámara sobre la foto (solo con permiso de edición). */
+  onCambiarFoto?: () => void
+  /** Spec 018: muestra el botón "Detalle" al pie (tiene prioridad sobre `equipmentDetail`). */
+  onDetalle?: () => void
 }
 
 /** Grid 2×2 — columna izquierda más ancha para labels largos (1.15fr / 0.85fr). */
@@ -56,6 +60,8 @@ export function ParkDetailsCard({
   imageWidth = DEFAULT_PARK_IMAGE_WIDTH,
   imageHeight = DEFAULT_PARK_IMAGE_HEIGHT,
   equipmentDetail,
+  onCambiarFoto,
+  onDetalle,
 }: ParkDetailsCardProps) {
   const [equipmentOpen, setEquipmentOpen] = useState(false)
   const [fotoFallo, setFotoFallo] = useState(false)
@@ -89,6 +95,18 @@ export function ParkDetailsCard({
                 sizes="(max-width: 768px) 100vw, 33vw"
               />
             )}
+            {onCambiarFoto ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="absolute right-3 top-3 size-8 bg-background/90 shadow-xs"
+                aria-label="Cambiar foto del parque"
+                onClick={onCambiarFoto}
+              >
+                <CameraIcon aria-hidden />
+              </Button>
+            ) : null}
           </div>
           <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
             <div className={PARK_DETAILS_METRICS_GRID}>
@@ -110,7 +128,12 @@ export function ParkDetailsCard({
                 />
               ))}
             </div>
-            {equipmentDetail ? (
+            {onDetalle ? (
+              <Button type="button" variant="outline" className="mt-auto w-full shadow-xs" onClick={onDetalle}>
+                <InfoIcon aria-hidden />
+                Detalle
+              </Button>
+            ) : equipmentDetail ? (
               <Button
                 type="button"
                 variant="outline"
@@ -118,7 +141,7 @@ export function ParkDetailsCard({
                 onClick={() => setEquipmentOpen(true)}
               >
                 <ServerCrashIcon aria-hidden />
-                Detalle de equipamiento
+                Detalle
               </Button>
             ) : null}
           </div>

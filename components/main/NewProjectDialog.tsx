@@ -18,8 +18,17 @@ import {
 import { Input } from "@/components/ui/input"
 import { InputWithIconButton } from "@/components/ui/input-with-icon-button"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { PROJECT_TYPES, type NewProjectFormData } from "@/data/new-project-mock"
+import { InputConUnidad } from "@/components/ui/input-con-unidad"
+import { PROJECT_TYPES } from "@/data/new-project-mock"
 import type { ModeloNegocio } from "@/lib/api/types"
+import {
+  nuevoProyectoAInput,
+  nuevoProyectoInicial,
+  validarNuevoProyecto,
+  type NuevoProyectoFormState,
+} from "@/lib/nuevo-proyecto"
+import { MESES, SELECT_NATIVO_CLASS, aniosDisponibles } from "@/lib/parque-edicion"
+import { cn } from "@/lib/utils"
 import { ParkingMeter } from "lucide-react"
 
 interface NewProjectDialogProps {
@@ -27,16 +36,14 @@ interface NewProjectDialogProps {
   onOpenChange: (open: boolean) => void
 }
 
-const EMPTY_FORM: NewProjectFormData = { nombre: "", modelo: undefined, ubicacion: "" }
-
 export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) {
   const router = useRouter()
-  const [formData, setFormData] = useState<NewProjectFormData>(EMPTY_FORM)
+  const [formData, setFormData] = useState<NuevoProyectoFormState>(() => nuevoProyectoInicial(new Date()))
   const [error, setError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
 
   const handleReset = () => {
-    setFormData(EMPTY_FORM)
+    setFormData(nuevoProyectoInicial(new Date()))
     setError(null)
   }
 
@@ -47,58 +54,48 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
     onOpenChange(isOpen)
   }
 
+  const anioActual = new Date().getFullYear()
+  const errores = validarNuevoProyecto(formData, anioActual)
+  const primerError = Object.values(errores)[0]
+  const isFormValid = primerError === undefined
+  const anios = aniosDisponibles(anioActual)
+  // La potencia se marca en rojo apenas se escribe algo inválido (el botón "Crear" ya está deshabilitado).
+  const errorPotencia = formData.potenciaKwp.trim() !== "" ? errores.potenciaKwp : undefined
+
   const handleCreate = () => {
-    if (!formData.nombre.trim()) {
-      setError("Por favor ingresa el nombre del parque")
-      return
-    }
-    if (!formData.ubicacion.trim()) {
-      setError("Por favor ingresa la ubicación del parque")
-      return
-    }
-    if (!formData.modelo) {
-      setError("Por favor selecciona el tipo de parque")
-      return
-    }
-    if (formData.modelo === "GDD" && !formData.medidor?.trim()) {
-      setError("Por favor ingresa el número de medidor")
+    if (primerError) {
+      setError(primerError)
       return
     }
 
     setError(null)
     startTransition(async () => {
-      const result = await createProyectoAction({
-        nombre: formData.nombre.trim(),
-        modelo: formData.modelo as ModeloNegocio,
-        ubicacion: formData.ubicacion.trim(),
-      })
+      const result = await createProyectoAction(nuevoProyectoAInput(formData))
       if (result.error) {
         setError(result.error)
         return
       }
       router.refresh()
       if (result.parqueError) {
-        setError(`El proyecto se creó, pero el parque no pudo generarse: ${result.parqueError}`)
+        setError(
+          result.parqueError.startsWith("El proyecto se creó")
+            ? result.parqueError
+            : `El proyecto se creó, pero el parque no pudo generarse: ${result.parqueError}`
+        )
         return
       }
       handleOpenChange(false)
     })
   }
 
-  const isFormValid =
-    formData.nombre.trim() !== "" &&
-    formData.ubicacion.trim() !== "" &&
-    formData.modelo &&
-    (formData.modelo !== "GDD" || formData.medidor?.trim())
-
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent className="sm:max-w-[480px]">
         <DialogHeader>
           <DialogTitle>Nuevo Proyecto</DialogTitle>
         </DialogHeader>
 
-        <div className="flex flex-col gap-4 sm:gap-6">
+        <div className="flex min-w-0 flex-col gap-4 sm:gap-6">
           {/* Nombre */}
           <div className="flex flex-col gap-2">
             <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
@@ -144,13 +141,65 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
               className="w-full [&_[data-state=on]]:bg-primary [&_[data-state=on]]:text-primary-foreground"
             >
               {PROJECT_TYPES.map((type) => (
-                <ToggleGroupItem key={type.value} value={type.value} className="flex-1">
+                <ToggleGroupItem key={type.value} value={type.value} className="min-w-0 flex-1 px-2">
                   <ModelBadge model={type.value as ParkModel} />
-                  <span className="ml-2">{type.label}</span>
+                  <span className="ml-2 truncate">{type.label}</span>
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
           </div>
+
+          {/* Potencia instalada */}
+          <div className="flex flex-col gap-2">
+            <label htmlFor="nuevo-potencia" className="text-sm font-medium leading-none">
+              Potencia instalada
+            </label>
+            <InputConUnidad
+              id="nuevo-potencia"
+              inputMode="decimal"
+              placeholder="Ej: 1.250"
+              sufijo="kWp"
+              value={formData.potenciaKwp}
+              onChange={(valor) => setFormData({ ...formData, potenciaKwp: valor })}
+              error={errorPotencia}
+            />
+            {errorPotencia ? (
+              <p id="nuevo-potencia-error" className="text-xs text-destructive">
+                {errorPotencia}
+              </p>
+            ) : null}
+          </div>
+
+          {/* Inicio de operaciones */}
+          <fieldset className="flex min-w-0 flex-col gap-2">
+            <legend className="mb-2 text-sm font-medium leading-none">Inicio de operaciones</legend>
+            <div className="grid min-w-0 grid-cols-2 gap-3">
+              <select
+                aria-label="Mes de inicio"
+                className={cn(SELECT_NATIVO_CLASS)}
+                value={formData.mesInicio}
+                onChange={(e) => setFormData({ ...formData, mesInicio: e.target.value })}
+              >
+                {MESES.map((mes, i) => (
+                  <option key={mes} value={String(i + 1)}>
+                    {mes}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Año de inicio"
+                className={cn(SELECT_NATIVO_CLASS)}
+                value={formData.anioInicio}
+                onChange={(e) => setFormData({ ...formData, anioInicio: e.target.value })}
+              >
+                {anios.map((anio) => (
+                  <option key={anio} value={String(anio)}>
+                    {anio}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </fieldset>
 
           {/* N° de Medidor (condicional - GDD) */}
           {formData.modelo === "GDD" && (

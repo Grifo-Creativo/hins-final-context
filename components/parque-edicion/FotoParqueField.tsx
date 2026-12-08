@@ -1,12 +1,13 @@
 // components/parque-edicion/FotoParqueField.tsx
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useState } from "react"
 import { CameraIcon, ImageIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { ModelBadge } from "@/components/ui/model-badge"
-import { TIPOS_FOTO_PERMITIDOS, rutaFotoParque, validarArchivoFoto } from "@/lib/foto-parque"
+import { useSeleccionFoto } from "@/hooks/use-seleccion-foto"
+import { TIPOS_FOTO_PERMITIDOS, rutaFotoParque } from "@/lib/foto-parque"
 
 interface FotoParqueFieldProps {
   parqueId: string
@@ -30,32 +31,13 @@ export function FotoParqueField({
   onArchivoChange,
   disabled,
 }: FotoParqueFieldProps) {
-  const inputRef = useRef<HTMLInputElement>(null)
-  const [preview, setPreview] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
   const [fallo, setFallo] = useState(false)
-
-  // Libera el object URL al cambiar de archivo o desmontar.
-  useEffect(() => {
-    return () => {
-      if (preview) URL.revokeObjectURL(preview)
-    }
-  }, [preview])
-
-  function alElegir(event: React.ChangeEvent<HTMLInputElement>) {
-    const elegido = event.target.files?.[0]
-    event.target.value = ""
-    if (!elegido) return
-    const mensaje = validarArchivoFoto(elegido)
-    if (mensaje) {
-      setError(mensaje)
-      return
-    }
-    setError(null)
-    setFallo(false)
-    setPreview(URL.createObjectURL(elegido))
-    onArchivoChange(elegido)
-  }
+  const { preview, error, inputRef, abrirSelector, onInputChange } = useSeleccionFoto({
+    onArchivoChange: (elegido) => {
+      setFallo(false)
+      onArchivoChange(elegido)
+    },
+  })
 
   const src = archivo && preview ? preview : fallo ? null : rutaFotoParque(parqueId, fotoUrl)
   const estado = archivo ? "Foto nueva sin guardar" : fotoUrl ? "Foto cargada" : "Sin foto"
@@ -84,7 +66,7 @@ export function FotoParqueField({
           size="sm"
           className="shrink-0 shadow-xs"
           disabled={disabled}
-          onClick={() => inputRef.current?.click()}
+          onClick={abrirSelector}
         >
           <CameraIcon aria-hidden />
           Cambiar
@@ -96,7 +78,7 @@ export function FotoParqueField({
           className="sr-only"
           tabIndex={-1}
           aria-label="Elegir foto del parque"
-          onChange={alElegir}
+          onChange={onInputChange}
         />
       </div>
       {error && (

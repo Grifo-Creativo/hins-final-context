@@ -210,6 +210,7 @@ export default async function GdcvPerformancePage({ searchParams }: GdcvPerforma
       <GdcvPageHeading edicion={edicion} />
       <GdcvPerformanceView
         parque={context.parque}
+        puedeEditar={edicion.puedeEditar}
         registrosEnergia={registrosEnergia}
         registrosEnergiaDiaria={registrosEnergiaDiaria}
         periodoActual={periodoActual}

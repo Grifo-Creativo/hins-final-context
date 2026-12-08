@@ -11,8 +11,7 @@ import { MonthlyEnergyBlock } from "@/components/charts/MonthlyEnergyBlock"
 import { ParkEnergyBarChart } from "@/components/charts/ParkEnergyBarChart"
 import { CHART_RANGE_TABS } from "@/components/gdd/chart-range-options"
 import { CardWithResponsiveTabs } from "@/components/ui/card-with-responsive-tabs"
-import { ParkDetailsCard } from "@/components/ui/park-details-card"
-import { rutaFotoParque } from "@/lib/foto-parque"
+import { ParqueTarjeta } from "@/components/parque-edicion/ParqueTarjeta"
 import { GDD_PERFORMANCE_TOP_ROW_GRID } from "@/components/ui/performance-placeholder-card"
 import { KpiPrimary } from "@/components/ui/kpi-primary"
 import { KpiSecondary } from "@/components/ui/kpi-secondary"
@@ -41,7 +40,6 @@ import {
   getComparativaGeneracionChartRows,
 } from "@/lib/energia-comparativa"
 import type { RegistroDimmsMesActual, RegistroDimmsPorPeriodo } from "@/lib/energia-comparativa"
-import { parqueToDetailsMetrics } from "@/lib/park-details-metrics"
 import type {
   KpisIngresos,
   Parque,
@@ -59,8 +57,10 @@ type DailyEnergiaResult =
   | { key: string; status: "error" }
 
 interface ParkPerformanceViewProps {
-  /** Parque real — las métricas de ParkDetailsCard se derivan de acá. */
+  /** Parque real — la tarjeta (ParqueTarjeta) se alimenta de acá. */
   parque: Parque
+  /** Spec 018: HINS Admin y AGC pueden cambiar la foto y editar el parque desde la tarjeta. */
+  puedeEditar: boolean
   /**
    * Registros reales de energía mensual (GET /parques/{id}/energia), usados
    * por 6M/1A/TODO y por 1M (registro del mes calendario actual dentro de
@@ -102,6 +102,7 @@ interface ParkPerformanceViewProps {
 
 export function ParkPerformanceView({
   parque,
+  puedeEditar,
   registrosEnergia,
   registrosEnergiaDiaria,
   periodoActual,
@@ -215,11 +216,12 @@ export function ParkPerformanceView({
       <IngresosIncompletosAlert cobertura={cobertura} />
       <UltimaActualizacion ultimoIngresoCalculadoEn={cobertura?.ultimoIngresoCalculadoEn} />
       <div className={GDD_PERFORMANCE_TOP_ROW_GRID}>
-        <ParkDetailsCard
-          imageSrc={rutaFotoParque(parque.id, parque.fotoUrl) ?? gddParkDetails.imageSrc}
+        <ParqueTarjeta
+          parque={parque}
+          modelo="GDD"
+          puedeEditar={puedeEditar}
           imageFallbackSrc={gddParkDetails.imageSrc}
           imageAlt={gddParkDetails.imageAlt}
-          metrics={parqueToDetailsMetrics(parque)}
           className="h-full"
         />
         <CardWithResponsiveTabs
