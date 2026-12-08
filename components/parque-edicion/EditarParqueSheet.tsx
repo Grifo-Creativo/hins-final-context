@@ -13,9 +13,11 @@ import { InputConUnidad } from "@/components/ui/input-con-unidad"
 import { Sheet, SheetContent } from "@/components/ui/sheet"
 import { SheetOpsHeader, SheetOpsScroll } from "@/components/ui/sheet-ops"
 import { Separator } from "@/components/ui/separator"
+import { subirFotoParque } from "@/lib/foto-parque"
 import type { Parque } from "@/lib/api/types"
 import {
   MESES,
+  SELECT_NATIVO_CLASS,
   aniosDisponibles,
   diffParqueForm,
   parqueAFormState,
@@ -24,9 +26,6 @@ import {
 } from "@/lib/parque-edicion"
 import { SHEET_OPS_FOOTER, sheetContentClassName } from "@/lib/sheet-layout"
 import { cn } from "@/lib/utils"
-
-const SELECT_CLASS =
-  "h-8 w-full min-w-0 rounded-md border border-input bg-transparent px-2.5 py-1 text-base outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive dark:bg-input/30"
 
 interface EditarParqueSheetProps {
   parque: Parque
@@ -85,22 +84,14 @@ function EditarParqueForm({ parque, modelo, onOpenChange, onGuardado }: EditarPa
     startTransition(async () => {
       let fotoGuardada = false
       if (archivo) {
-        try {
-          const body = new FormData()
-          body.append("foto", archivo)
-          const res = await fetch(`/api/parques/${parque.id}/foto`, { method: "PUT", body })
-          const data = await res.json().catch(() => null)
-          if (!res.ok) {
-            setErrorGuardado(data?.message ?? "No se pudo guardar la foto")
-            return
-          }
-          setFotoUrl(data?.fotoUrl ?? fotoUrl)
-          setArchivo(null)
-          fotoGuardada = true
-        } catch {
-          setErrorGuardado("No se pudo guardar la foto. Revisá tu conexión.")
+        const subida = await subirFotoParque(parque.id, archivo)
+        if (!subida.ok) {
+          setErrorGuardado(subida.error)
           return
         }
+        setFotoUrl(subida.fotoUrl ?? fotoUrl)
+        setArchivo(null)
+        fotoGuardada = true
       }
       if (Object.keys(diff).length > 0) {
         const result = await actualizarParqueAction(parque.id, diff)
@@ -149,7 +140,7 @@ function EditarParqueForm({ parque, modelo, onOpenChange, onGuardado }: EditarPa
           <div className="grid grid-cols-2 gap-3">
             <select
               aria-label="Mes de inicio"
-              className={cn(SELECT_CLASS)}
+              className={cn(SELECT_NATIVO_CLASS)}
               value={form.mesInicio}
               onChange={(e) => set("mesInicio", e.target.value)}
               aria-invalid={mostrar("inicio") ? true : undefined}
@@ -162,7 +153,7 @@ function EditarParqueForm({ parque, modelo, onOpenChange, onGuardado }: EditarPa
             </select>
             <select
               aria-label="Año de inicio"
-              className={cn(SELECT_CLASS)}
+              className={cn(SELECT_NATIVO_CLASS)}
               value={form.anioInicio}
               onChange={(e) => set("anioInicio", e.target.value)}
               aria-invalid={mostrar("inicio") ? true : undefined}
