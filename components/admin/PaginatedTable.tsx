@@ -27,6 +27,8 @@ interface PaginatedTableProps<T extends { id: string }> {
   canMutate?: (row: T) => boolean
   onEdit: (row: T) => void
   onDelete: (row: T) => void
+  /** Oculta la columna "Acciones". */
+  readOnly?: boolean
 }
 
 export function PaginatedTable<T extends { id: string }>({
@@ -40,6 +42,7 @@ export function PaginatedTable<T extends { id: string }>({
   canMutate,
   onEdit,
   onDelete,
+  readOnly,
 }: PaginatedTableProps<T>) {
   const from = total === 0 ? 0 : (page - 1) * limit + 1
   const to = Math.min(page * limit, total)
@@ -54,13 +57,15 @@ export function PaginatedTable<T extends { id: string }>({
                 {c.header}
               </TableHead>
             ))}
-            <TableHead className="w-24 text-right text-sm font-medium text-muted-foreground">Acciones</TableHead>
+            {readOnly ? null : (
+              <TableHead className="w-24 text-right text-sm font-medium text-muted-foreground">Acciones</TableHead>
+            )}
           </TableRow>
         </TableHeader>
         <TableBody>
           {items.length === 0 ? (
             <TableRow>
-              <TableCell colSpan={columns.length + 1} className="h-24 text-center text-muted-foreground">
+              <TableCell colSpan={columns.length + (readOnly ? 0 : 1)} className="h-24 text-center text-muted-foreground">
                 {emptyMessage}
               </TableCell>
             </TableRow>
@@ -74,34 +79,36 @@ export function PaginatedTable<T extends { id: string }>({
                       {c.cell(row)}
                     </TableCell>
                   ))}
-                  <TableCell className="text-right">
-                    {mutable ? (
-                      <div className="flex justify-end gap-1">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="icon"
-                          className="size-8 shadow-xs"
-                          aria-label="Editar"
-                          title="Editar"
-                          onClick={() => onEdit(row)}
-                        >
-                          <PencilIcon className="size-4" aria-hidden />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="icon"
-                          className="size-8 shadow-xs"
-                          aria-label="Eliminar"
-                          title="Eliminar"
-                          onClick={() => onDelete(row)}
-                        >
-                          <Trash2Icon className="size-4" aria-hidden />
-                        </Button>
-                      </div>
-                    ) : null}
-                  </TableCell>
+                  {readOnly ? null : (
+                    <TableCell className="text-right">
+                      {mutable ? (
+                        <div className="flex justify-end gap-1">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            className="size-8 shadow-xs"
+                            aria-label="Editar"
+                            title="Editar"
+                            onClick={() => onEdit(row)}
+                          >
+                            <PencilIcon className="size-4" aria-hidden />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            className="size-8 shadow-xs"
+                            aria-label="Eliminar"
+                            title="Eliminar"
+                            onClick={() => onDelete(row)}
+                          >
+                            <Trash2Icon className="size-4" aria-hidden />
+                          </Button>
+                        </div>
+                      ) : null}
+                    </TableCell>
+                  )}
                 </TableRow>
               )
             })

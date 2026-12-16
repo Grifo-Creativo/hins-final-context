@@ -1,5 +1,5 @@
 // lib/esquema-franjas.ts — lógica pura del editor de esquemas tarifarios (specs/014)
-import type { Esquema, Franja, FranjaDto, FranjaEfectiva, TipoFranja, UpdateEsquemaDto, CreateEsquemaDto } from "@/lib/api/types"
+import type { BandaHoraria, Esquema, Franja, FranjaDto, FranjaEfectiva, TipoFranja, UpdateEsquemaDto, CreateEsquemaDto } from "@/lib/api/types"
 
 export const TIPOS: readonly TipoFranja[] = ["RESTO", "PICO", "VALLE"]
 
@@ -69,6 +69,16 @@ export function franjasToForm(franjas: readonly (Franja | FranjaEfectiva)[]): Re
   return result
 }
 
+/** Copia las franjas escribiendo solo los horarios de cada tipo. */
+export function aplicarHorarios(
+  franjas: Record<TipoFranja, FranjaFormValues>,
+  horarios: readonly BandaHoraria[]
+): Record<TipoFranja, FranjaFormValues> {
+  const result = { ...franjas }
+  for (const { tipo, horaInicio, horaFin } of horarios) result[tipo] = { ...result[tipo], horaInicio, horaFin }
+  return result
+}
+
 function validateValor(raw: string, label: string, tipo: string): string | null {
   if (raw.trim() === "") return null
   const n = Number(raw)
@@ -80,12 +90,12 @@ function validateValor(raw: string, label: string, tipo: string): string | null 
 /** Valida el formulario; devuelve un mensaje de error o null. El backend sigue siendo la autoridad. */
 export function validateFranjas(form: EsquemaFormValues, catalogo: readonly string[]): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(form.vigenteDesde)) return "Indica la fecha de vigencia."
-  if (catalogo.length === 0) return "No hay tarifas en el catálogo: crea una tarifa antes de definir un esquema."
+  if (catalogo.length === 0) return "Este parque no tiene tarifas: crea una antes de definir un esquema."
 
   for (const tipo of TIPOS) {
     const f = form.franjas[tipo]
     if (!f.tarifaNombre) return `Elige la tarifa de la franja ${tipo}.`
-    if (!catalogo.includes(f.tarifaNombre)) return `La tarifa "${f.tarifaNombre}" no está en el catálogo.`
+    if (!catalogo.includes(f.tarifaNombre)) return `La tarifa "${f.tarifaNombre}" no está en las tarifas de este parque.`
     for (const [raw, label] of [
       [f.valorEnergia, "El valor de energía"],
       [f.valorInyeccion, "El valor de inyección"],

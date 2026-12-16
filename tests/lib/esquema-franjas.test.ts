@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest"
 
 import {
+  aplicarHorarios,
   emptyFranjasForm,
   franjasToForm,
   toCreateDto,
@@ -91,11 +92,11 @@ describe("validateFranjas", () => {
     f.franjas.VALLE.tarifaNombre = ""
     expect(validateFranjas(f, TARIFAS)).toMatch(/tarifa/i)
     f.franjas.VALLE.tarifaNombre = "Inexistente"
-    expect(validateFranjas(f, TARIFAS)).toMatch(/catálogo/i)
+    expect(validateFranjas(f, TARIFAS)).toBe('La tarifa "Inexistente" no está en las tarifas de este parque.')
   })
 
-  it("rechaza catálogo vacío", () => {
-    expect(validateFranjas(valid(), [])).toMatch(/catálogo/i)
+  it("rechaza parque sin tarifas", () => {
+    expect(validateFranjas(valid(), [])).toBe("Este parque no tiene tarifas: crea una antes de definir un esquema.")
   })
 
   it("valor propio negativo inválido; 0 válido; vacío válido", () => {
@@ -176,5 +177,24 @@ describe("franjasToForm", () => {
       { tipo: "VALLE", horaInicio: "23:00", horaFin: "05:00", tarifaNombre: "Valle", valorEnergia: null, valorInyeccion: 3, unidad: null },
     ])
     expect(form.VALLE).toMatchObject({ valorEnergia: "", valorInyeccion: "3", unidad: "" })
+  })
+})
+
+describe("aplicarHorarios", () => {
+  const bandas = [
+    { tipo: "RESTO", horaInicio: "06:00", horaFin: "17:00" },
+    { tipo: "PICO", horaInicio: "17:00", horaFin: "23:00" },
+    { tipo: "VALLE", horaInicio: "23:00", horaFin: "06:00" },
+  ] as const
+
+  it("escribe solo los horarios, sin mutar la entrada", () => {
+    const f = valid()
+    f.franjas.PICO.valorEnergia = "9"
+    const original = structuredClone(f.franjas)
+    const result = aplicarHorarios(f.franjas, bandas)
+    expect(result.PICO).toEqual({ ...original.PICO, horaInicio: "17:00", horaFin: "23:00" })
+    expect(result.VALLE.tarifaNombre).toBe("Valle")
+    expect(f.franjas).toEqual(original)
+    expect(validateFranjas({ ...f, franjas: result }, TARIFAS)).toBeNull()
   })
 })

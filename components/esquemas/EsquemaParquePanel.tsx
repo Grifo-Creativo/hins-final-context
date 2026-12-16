@@ -1,4 +1,4 @@
-// components/esquemas/EsquemaParquePanel.tsx — conecta EsquemaPanel con la URL (?fecha, ?page) en las rutas de parque
+// components/esquemas/EsquemaParquePanel.tsx — conecta EsquemaPanel con la URL (?fecha, ?esquemasPage; ?page es de las tarifas) en las rutas de parque
 "use client"
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
@@ -15,7 +15,7 @@ export function EsquemaParquePanel(props: Props) {
   const push = (key: string, value: string) => {
     const params = new URLSearchParams(searchParams.toString())
     params.set(key, value)
-    if (key === "fecha") params.delete("page")
+    if (key === "fecha") params.delete("esquemasPage")
     router.push(`${pathname}?${params.toString()}`)
   }
 
@@ -23,7 +23,7 @@ export function EsquemaParquePanel(props: Props) {
     <EsquemaPanel
       {...props}
       onFechaChange={(f) => push("fecha", f)}
-      onPageChange={(p) => push("page", String(p))}
+      onPageChange={(p) => push("esquemasPage", String(p))}
       onChanged={() => router.refresh()}
     />
   )

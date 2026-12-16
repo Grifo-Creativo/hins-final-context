@@ -63,6 +63,11 @@ export function EsquemaPanel({
 
   const esSocio = destino.tipo === "SOCIO"
   const heredado = esSocio && efectivas?.esquema.destino.tipo === "PARQUE"
+  // Socio con esquema propio: se precargan sus horarios, no las bandas del parque.
+  const horariosSocio =
+    esSocio && efectivas?.esquema.destino.tipo === "SOCIO"
+      ? efectivas.franjas.map(({ tipo, horaInicio, horaFin }) => ({ tipo, horaInicio, horaFin }))
+      : undefined
   const totalPages = Math.max(1, Math.ceil(historial.total / historial.limit))
 
   const confirmDelete = () => {
@@ -220,13 +225,14 @@ export function EsquemaPanel({
       {canWrite ? (
         <>
           <EsquemaEditorDialog
-            key={editor.esquema?.id ?? "new"}
+            key={`${destino.parqueId}-${destino.tipo === "SOCIO" ? destino.socioId : "parque"}-${editor.esquema?.id ?? "new"}`}
             open={editor.open}
             onOpenChange={(open) => setEditor((prev) => ({ ...prev, open }))}
             destino={destino}
             tarifas={catalogo}
             esquema={editor.esquema}
             precarga={efectivas?.franjas}
+            horariosFijos={horariosSocio}
             onSaved={onChanged}
           />
           <ConfirmDeleteDialog

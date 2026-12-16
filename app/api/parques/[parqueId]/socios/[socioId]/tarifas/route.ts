@@ -33,7 +33,7 @@ export async function GET(request: Request, { params }: RouteParams) {
     const [efectivas, historial, catalogo] = await Promise.all([
       getFranjasEfectivas(destino, fecha),
       listEsquemas(destino, { page: parsePage(searchParams.get("page") ?? undefined) }),
-      canWrite ? listNombresTarifa() : Promise.resolve([]),
+      canWrite ? listNombresTarifa(parqueId) : Promise.resolve([]),
     ])
     return NextResponse.json({ efectivas, historial, catalogo, canWrite, fecha })
   } catch (error) {

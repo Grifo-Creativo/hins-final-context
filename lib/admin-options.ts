@@ -41,4 +41,4 @@ export const TIPOS_FRANJA: readonly SelectOption<import("@/lib/api/types").TipoF
   { value: "VALLE", label: "Valle" },
 ]
 
-export const ORIGEN_LABEL = { PROPIO: "Propio", CATALOGO: "Catálogo" } as const
+export const ORIGEN_LABEL = { PROPIO: "Ajustado en franja", CATALOGO: "Tarifa" } as const

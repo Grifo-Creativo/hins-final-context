@@ -2,6 +2,7 @@
 import { redirect } from "next/navigation"
 
 import { EsquemaParquePanel } from "@/components/esquemas/EsquemaParquePanel"
+import { TarifasView } from "@/components/tarifas/TarifasView"
 import { UnauthorizedError } from "@/lib/api/client"
 import { resolveDashboardContext } from "@/lib/api/dashboard-context"
 import { listNombresTarifa } from "@/lib/api/esquema-catalogo"
@@ -9,11 +10,12 @@ import { getFranjasEfectivas, listEsquemas } from "@/lib/api/esquemas-tarifarios
 import { requireReader } from "@/lib/api/guards"
 import { loadList } from "@/lib/api/load-list"
 import { parsePage } from "@/lib/api/paginated"
+import { listTarifas } from "@/lib/api/tarifas"
 import type { Destino, FranjasEfectivas } from "@/lib/api/types"
 import { getArgentinaTodayIso } from "@/lib/argentina-day-range"
 
 interface EsquemaTarifarioViewProps {
-  searchParams: Promise<{ proyectoId?: string; fecha?: string; page?: string }>
+  searchParams: Promise<{ proyectoId?: string; fecha?: string; page?: string; esquemasPage?: string }>
 }
 
 interface LoadedContext {
@@ -36,7 +38,7 @@ async function loadContext(proyectoId: string, fecha: string, loadCatalogo: bool
           return { value: null, error: error instanceof Error ? error.message : "No se pudo cargar la tarifa efectiva" }
         }
       ),
-      loadCatalogo ? listNombresTarifa() : Promise.resolve([] as string[]),
+      loadCatalogo ? listNombresTarifa(parqueId) : Promise.resolve([] as string[]),
     ])
     return { parqueId, efectivas: efectivas.value, catalogo, efectivasError: efectivas.error }
   } catch (error) {
@@ -47,7 +49,7 @@ async function loadContext(proyectoId: string, fecha: string, loadCatalogo: bool
 
 export async function EsquemaTarifarioView({ searchParams }: EsquemaTarifarioViewProps) {
   const role = await requireReader()
-  const { proyectoId, fecha: fechaParam, page } = await searchParams
+  const { proyectoId, fecha: fechaParam, page, esquemasPage } = await searchParams
   if (!proyectoId) {
     return <p className="text-sm text-muted-foreground">Falta el parámetro proyectoId.</p>
   }
@@ -59,12 +61,26 @@ export async function EsquemaTarifarioView({ searchParams }: EsquemaTarifarioVie
 
   const destino: Destino = { tipo: "PARQUE", parqueId: ctx.parqueId }
   const { efectivas, catalogo, efectivasError } = ctx
-  const historial = await loadList((p) => listEsquemas(destino, { page: p }), parsePage(page))
+  const [tarifas, historial] = await Promise.all([
+    loadList((p) => listTarifas(ctx.parqueId, { page: p }), parsePage(page)),
+    loadList((p) => listEsquemas(destino, { page: p }), parsePage(esquemasPage)),
+  ])
 
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-xl font-semibold">Tarifas del parque</h1>
+      <TarifasView
+        key={`tarifas-${ctx.parqueId}`}
+        parqueId={ctx.parqueId}
+        canWrite={role === "HINS_ADMIN"}
+        items={tarifas.items}
+        page={tarifas.page}
+        total={tarifas.total}
+        limit={tarifas.limit}
+        loadError={tarifas.loadError}
+      />
       <EsquemaParquePanel
+        key={ctx.parqueId}
         destino={destino}
         efectivas={efectivas}
         historial={historial}

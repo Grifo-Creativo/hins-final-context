@@ -1,6 +1,7 @@
 import { apiFetch } from "@/lib/api/client"
 import { buildQuery, DEFAULT_PAGE_SIZE, emptyPage, toNumber, type PaginatedResponse } from "@/lib/api/paginated"
 import type {
+  BandasHorarias,
   CreateEsquemaDto,
   Destino,
   Esquema,
@@ -64,4 +65,9 @@ export async function deleteEsquema(id: string): Promise<null> {
 export async function getFranjasEfectivas(destino: Destino, fecha?: string): Promise<FranjasEfectivas | null> {
   const result = await apiFetch<FranjasEfectivas>(`${base(destino)}/tarifa-efectiva/franjas${buildQuery({ fecha })}`)
   return result ? { ...result, franjas: result.franjas.map(normalizeEfectiva) } : null
+}
+
+/** Horarios de las tres franjas de un parque a una fecha, con o sin esquema vigente. */
+export async function getBandasHorarias(parqueId: string, fecha?: string): Promise<BandasHorarias | null> {
+  return apiFetch<BandasHorarias>(`/parques/${parqueId}/bandas-horarias${buildQuery({ fecha })}`)
 }

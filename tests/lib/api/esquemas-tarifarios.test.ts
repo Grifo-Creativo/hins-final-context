@@ -6,6 +6,7 @@ import { apiFetch } from "@/lib/api/client"
 import {
   createEsquema,
   deleteEsquema,
+  getBandasHorarias,
   getFranjasEfectivas,
   listEsquemas,
   updateEsquema,
@@ -78,5 +79,13 @@ describe("lib/api/esquemas-tarifarios", () => {
   it("getFranjasEfectivas devuelve null si no hay esquema (404)", async () => {
     vi.mocked(apiFetch).mockResolvedValue(null)
     expect(await getFranjasEfectivas(parque)).toBeNull()
+  })
+
+  it("getBandasHorarias arma la ruta y devuelve null ante 404", async () => {
+    vi.mocked(apiFetch).mockResolvedValue(null)
+    expect(await getBandasHorarias("p1", "2026-11-01")).toBeNull()
+    expect(apiFetch).toHaveBeenLastCalledWith("/parques/p1/bandas-horarias?fecha=2026-11-01")
+    await getBandasHorarias("p1")
+    expect(apiFetch).toHaveBeenLastCalledWith("/parques/p1/bandas-horarias")
   })
 })

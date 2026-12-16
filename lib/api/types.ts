@@ -413,6 +413,7 @@ export type TipoCambioTipo = "PROYECTO" | "REAL"
 
 export interface Tarifa {
   id: string
+  parqueId: string
   nombre: string
   valorEnergia: number
   valorInyeccion: number
@@ -550,6 +551,20 @@ export interface EsquemaAplicado {
   destino: DestinoRef
   vigenteDesde: string
   vigenteHasta: string | null
+}
+
+export interface BandaHoraria {
+  tipo: TipoFranja
+  horaInicio: string
+  horaFin: string
+}
+
+export interface BandasHorarias {
+  fecha: string
+  /** HABITUAL: el parque no tiene esquema vigente. */
+  origen: "ESQUEMA" | "HABITUAL"
+  esquemaId: string | null
+  bandas: BandaHoraria[]
 }
 
 export interface FranjasEfectivas {

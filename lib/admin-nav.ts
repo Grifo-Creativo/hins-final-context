@@ -24,12 +24,11 @@ export function navItemPath(item: NavItem): string {
 
 const isAdmin = (role: UsuarioRole | null | undefined) => role === "HINS_ADMIN"
 
-/** Menú del shell global (/main). Tarifas y Tipos de cambio: solo admin. */
+/** Menú del shell global (/main). Tipos de cambio: solo admin. */
 export function buildMainNav(role: UsuarioRole | null | undefined): NavItem[] {
   const items: NavItem[] = [{ title: "Proyectos", href: "/main", icon: LayoutDashboardIcon }]
   if (isAdmin(role)) {
     items.push(
-      { title: "Tarifas", href: "/main/tarifas", icon: TagIcon },
       { title: "Tipos de cambio", href: "/main/tipos-cambio", icon: ArrowLeftRightIcon }
     )
   }

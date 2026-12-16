@@ -1,15 +1,16 @@
 // components/esquemas/EsquemaEditorDialog.tsx — crear/editar un esquema (fecha + 3 franjas)
 "use client"
 
-import { useState, useTransition } from "react"
+import { useEffect, useRef, useState, useTransition } from "react"
 
 import { TextField } from "@/components/admin/FormField"
-import { createEsquemaAction, updateEsquemaAction } from "@/components/esquemas/esquema-actions"
+import { createEsquemaAction, getBandasAction, updateEsquemaAction } from "@/components/esquemas/esquema-actions"
 import { FranjaFields } from "@/components/esquemas/FranjaFields"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import type { Destino, Esquema, FranjaEfectiva } from "@/lib/api/types"
+import type { BandaHoraria, Destino, Esquema, FranjaEfectiva } from "@/lib/api/types"
 import {
+  aplicarHorarios,
   emptyFranjasForm,
   franjasToForm,
   TIPOS,
@@ -29,6 +30,8 @@ interface EsquemaEditorDialogProps {
   esquema?: Esquema
   /** Franjas efectivas actuales para "Partir de la tarifa efectiva" (solo crear). */
   precarga?: FranjaEfectiva[]
+  /** Horarios a precargar en vez de las bandas del parque (socio con esquema propio). */
+  horariosFijos?: BandaHoraria[]
   onSaved: () => void
 }
 
@@ -42,24 +45,59 @@ export function EsquemaEditorDialog(props: EsquemaEditorDialogProps) {
   )
 }
 
-function initialForm(esquema?: Esquema): EsquemaFormValues {
-  if (!esquema) return emptyFranjasForm()
+const validDate = (value: string) => (/^\d{4}-\d{2}-\d{2}$/.test(value) ? value : undefined)
+
+function initialForm(esquema?: Esquema, horariosFijos?: BandaHoraria[]): EsquemaFormValues {
+  if (!esquema) {
+    const vacio = emptyFranjasForm()
+    return horariosFijos ? { ...vacio, franjas: aplicarHorarios(vacio.franjas, horariosFijos) } : vacio
+  }
   return { vigenteDesde: esquema.vigenteDesde, franjas: franjasToForm(esquema.franjas) }
 }
 
-function EditorBody({ onOpenChange, destino, tarifas, esquema, precarga, onSaved }: EsquemaEditorDialogProps) {
-  const [form, setForm] = useState<EsquemaFormValues>(() => initialForm(esquema))
+function EditorBody({ onOpenChange, destino, tarifas, esquema, precarga, horariosFijos, onSaved }: EsquemaEditorDialogProps) {
+  const [form, setForm] = useState<EsquemaFormValues>(() => initialForm(esquema, horariosFijos))
   const [error, setError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
   const editing = !!esquema
   const fechaLocked = editing && esquema.estado !== "FUTURA"
+  const pideBandas = !editing && !horariosFijos
+  const [cargando, setCargando] = useState(pideBandas)
+  const [aviso, setAviso] = useState<string | null>(null)
+  const horasTocadas = useRef(false)
+  const fechaValida = validDate(form.vigenteDesde)
 
-  const setFranja = (tipo: (typeof TIPOS)[number], field: keyof FranjaFormValues, value: string) =>
+  useEffect(() => {
+    if (!pideBandas) return
+    let cancelled = false
+    getBandasAction(destino.parqueId, fechaValida)
+      .catch(() => ({ bandas: undefined, error: "No se pudieron obtener los horarios del parque. Complétalos a mano." }))
+      .then(({ bandas, error: fallo }) => {
+        if (cancelled) return
+        setCargando(false)
+        setAviso(fallo ?? null)
+        if (bandas && !horasTocadas.current) {
+          setForm((prev) => ({ ...prev, franjas: aplicarHorarios(prev.franjas, bandas) }))
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [pideBandas, destino.parqueId, fechaValida])
+
+  const setFecha = (value: string) => {
+    if (pideBandas && !horasTocadas.current && validDate(value) !== fechaValida) setCargando(true)
+    setForm((prev) => ({ ...prev, vigenteDesde: value }))
+  }
+
+  const setFranja = (tipo: (typeof TIPOS)[number], field: keyof FranjaFormValues, value: string) => {
+    if (field === "horaInicio" || field === "horaFin") horasTocadas.current = true
     setForm((prev) => ({ ...prev, franjas: { ...prev.franjas, [tipo]: { ...prev.franjas[tipo], [field]: value } } }))
+  }
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (isPending) return
+    if (isPending || cargando) return
     const validationError = validateFranjas(form, tarifas)
     if (validationError) {
       setError(validationError)
@@ -90,12 +128,18 @@ function EditorBody({ onOpenChange, destino, tarifas, esquema, precarga, onSaved
         type="date"
         value={form.vigenteDesde}
         disabled={fechaLocked}
-        onChange={(e) => setForm((prev) => ({ ...prev, vigenteDesde: e.target.value }))}
+        onChange={(e) => setFecha(e.target.value)}
       />
       <p className="text-xs text-muted-foreground">
-        Los horarios (inicio inclusivo, fin exclusivo, hora de Argentina) deben cubrir las 24 horas. Si dejas los tres
-        sin completar se usan los habituales de cada franja. Los valores propios vacíos se toman del catálogo.
+        Los horarios (inicio inclusivo, fin exclusivo, hora de Argentina) vienen precargados y deben cubrir las 24
+        horas. Si dejas un valor vacío, se usa el de la tarifa.
       </p>
+
+      {aviso ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          {aviso}
+        </p>
+      ) : null}
 
       {!editing && precarga && precarga.length > 0 ? (
         <Button
@@ -103,7 +147,10 @@ function EditorBody({ onOpenChange, destino, tarifas, esquema, precarga, onSaved
           variant="outline"
           size="sm"
           className="self-start"
-          onClick={() => setForm((prev) => ({ ...prev, franjas: franjasToForm(precarga) }))}
+          onClick={() => {
+            horasTocadas.current = true
+            setForm((prev) => ({ ...prev, franjas: franjasToForm(precarga) }))
+          }}
         >
           Partir de la tarifa efectiva
         </Button>
@@ -126,7 +173,7 @@ function EditorBody({ onOpenChange, destino, tarifas, esquema, precarga, onSaved
       ) : null}
 
       <DialogFooter>
-        <Button type="submit" disabled={isPending}>
+        <Button type="submit" disabled={isPending || cargando}>
           {isPending ? "Guardando..." : editing ? "Guardar" : "Crear"}
         </Button>
         <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isPending}>
