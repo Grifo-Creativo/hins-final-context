@@ -9,7 +9,9 @@ import { FranjaFields } from "@/components/esquemas/FranjaFields"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import type { BandaHoraria, Destino, Esquema, FranjaEfectiva } from "@/lib/api/types"
+import { getArgentinaTodayIso } from "@/lib/argentina-day-range"
 import {
+  afectaIngresos,
   aplicarHorarios,
   emptyFranjasForm,
   franjasToForm,
@@ -60,7 +62,6 @@ function EditorBody({ onOpenChange, destino, tarifas, esquema, precarga, horario
   const [error, setError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
   const editing = !!esquema
-  const fechaLocked = editing && esquema.estado !== "FUTURA"
   const pideBandas = !editing && !horariosFijos
   const [cargando, setCargando] = useState(pideBandas)
   const [aviso, setAviso] = useState<string | null>(null)
@@ -127,7 +128,6 @@ function EditorBody({ onOpenChange, destino, tarifas, esquema, precarga, horario
         label="Vigente desde"
         type="date"
         value={form.vigenteDesde}
-        disabled={fechaLocked}
         onChange={(e) => setFecha(e.target.value)}
       />
       <p className="text-xs text-muted-foreground">
@@ -169,6 +169,12 @@ function EditorBody({ onOpenChange, destino, tarifas, esquema, precarga, horario
       {error ? (
         <p role="alert" className="text-sm text-destructive">
           {error}
+        </p>
+      ) : null}
+
+      {afectaIngresos(form.vigenteDesde, getArgentinaTodayIso(), esquema?.vigenteDesde) ? (
+        <p role="status" className="text-sm text-amber-700">
+          Al guardar se recalcularán los ingresos de los días afectados.
         </p>
       ) : null}
 

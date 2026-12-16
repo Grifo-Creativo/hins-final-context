@@ -4,6 +4,8 @@ import { GddPageHeading } from "@/components/gdd/GddPageHeading"
 import { GddRoiView } from "@/components/gdd/GddRoiView"
 import { resolveDashboardContext, type DashboardContext } from "@/lib/api/dashboard-context"
 import { UnauthorizedError } from "@/lib/api/client"
+import { RecalculoPendienteAlert } from "@/components/ingresos/RecalculoPendienteAlert"
+import { getIngresosKpis } from "@/lib/api/ingresos"
 import { getRoiRealizado } from "@/lib/api/roi"
 import { getCurrentRole } from "@/lib/api/guards"
 import { puedeEditarParque } from "@/lib/parque-permisos"
@@ -43,11 +45,16 @@ export default async function GddRoiPage({ searchParams }: GddRoiPageProps) {
   const edicion = { parque: context.parque, puedeEditar, faltantesRoi: faltantes }
 
   // ROI realizado (alcance PARQUE): falla aislada, no tumba la pantalla.
-  const roi = await cargarBloqueIngresos(() => getRoiRealizado(context.parque.id))
+  // Los KPIs solo aportan el indicador de recálculo pendiente, que el ROI no trae.
+  const [roi, kpis] = await Promise.all([
+    cargarBloqueIngresos(() => getRoiRealizado(context.parque.id)),
+    cargarBloqueIngresos(() => getIngresosKpis(context.parque.id, { alcance: "PARQUE" })),
+  ])
 
   return (
     <div className="flex flex-col gap-4 sm:gap-6">
       <GddPageHeading edicion={edicion} />
+      <RecalculoPendienteAlert cobertura={kpis.status === "ok" ? kpis.data.cobertura : null} />
       <GddRoiView roi={roi} parque={context.parque} />
     </div>
   )

@@ -16,6 +16,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { TIPOS_FRANJA } from "@/lib/admin-options"
 import type { PaginatedResponse } from "@/lib/api/paginated"
 import type { Destino, Esquema, EsquemaEstado, FranjasEfectivas } from "@/lib/api/types"
+import { avisoBorrado, tieneEsquemaAnterior } from "@/lib/esquema-franjas"
 
 const ESTADO_LABEL: Record<EsquemaEstado, string> = { HISTORICA: "Histórico", VIGENTE: "Vigente", FUTURA: "Futuro" }
 const ESTADO_VARIANT: Record<EsquemaEstado, "default" | "secondary" | "outline"> = {
@@ -57,7 +58,7 @@ export function EsquemaPanel({
   onChanged,
 }: EsquemaPanelProps) {
   const [editor, setEditor] = useState<{ open: boolean; esquema?: Esquema }>({ open: false })
-  const [toDelete, setToDelete] = useState<Esquema | null>(null)
+  const [toDelete, setToDelete] = useState<{ esquema: Esquema; tieneAnterior: boolean } | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
 
@@ -73,7 +74,7 @@ export function EsquemaPanel({
   const confirmDelete = () => {
     if (!toDelete) return
     startTransition(async () => {
-      const result = await deleteEsquemaAction(toDelete.id)
+      const result = await deleteEsquemaAction(toDelete.esquema.id)
       if (result.error) {
         setDeleteError(result.error)
         return
@@ -161,7 +162,7 @@ export function EsquemaPanel({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {historial.items.map((e) => (
+              {historial.items.map((e, index) => (
                 <TableRow key={e.id}>
                   <TableCell>{e.vigenteDesde}</TableCell>
                   <TableCell>{e.vigenteHasta ?? "—"}</TableCell>
@@ -171,29 +172,30 @@ export function EsquemaPanel({
                   <TableCell className="max-w-md whitespace-normal text-xs">{resumen(e)}</TableCell>
                   {canWrite ? (
                     <TableCell className="text-right">
-                      {e.estado !== "HISTORICA" ? (
-                        <span className="inline-flex gap-1">
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            aria-label={`Editar esquema desde ${e.vigenteDesde}`}
-                            onClick={() => setEditor({ open: true, esquema: e })}
-                          >
-                            <PencilIcon />
-                          </Button>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            aria-label={`Eliminar esquema desde ${e.vigenteDesde}`}
-                            onClick={() => {
-                              setDeleteError(null)
-                              setToDelete(e)
-                            }}
-                          >
-                            <Trash2Icon />
-                          </Button>
-                        </span>
-                      ) : null}
+                      <span className="inline-flex gap-1">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          aria-label={`Editar esquema desde ${e.vigenteDesde}`}
+                          onClick={() => setEditor({ open: true, esquema: e })}
+                        >
+                          <PencilIcon />
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          aria-label={`Eliminar esquema desde ${e.vigenteDesde}`}
+                          onClick={() => {
+                            setDeleteError(null)
+                            setToDelete({
+                              esquema: e,
+                              tieneAnterior: tieneEsquemaAnterior(historial.page, historial.limit, historial.total, index),
+                            })
+                          }}
+                        >
+                          <Trash2Icon />
+                        </Button>
+                      </span>
                     </TableCell>
                   ) : null}
                 </TableRow>
@@ -240,12 +242,8 @@ export function EsquemaPanel({
             onOpenChange={(open) => {
               if (!open) setToDelete(null)
             }}
-            description={toDelete ? `el esquema vigente desde ${toDelete.vigenteDesde}` : ""}
-            warning={
-              esSocio
-                ? "Si es el único esquema del socio, volverá a regir el esquema del parque."
-                : "Los socios sin esquema propio dejarán de tener tarifa si este era el único esquema del parque."
-            }
+            description={toDelete ? `el esquema vigente desde ${toDelete.esquema.vigenteDesde}` : ""}
+            warning={toDelete ? avisoBorrado({ esSocio, tieneAnterior: toDelete.tieneAnterior }) : undefined}
             error={deleteError}
             isPending={isPending}
             onConfirm={confirmDelete}

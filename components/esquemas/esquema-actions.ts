@@ -22,7 +22,13 @@ export async function createEsquemaAction(destino: Destino, dto: CreateEsquemaDt
 }
 
 export async function updateEsquemaAction(id: string, dto: UpdateEsquemaDto) {
-  return runCrudAction<Esquema>(() => updateEsquema(id, dto), PATHS)
+  return runCrudAction<Esquema>(async () => {
+    const esquema = await updateEsquema(id, dto)
+    if (!esquema) {
+      throw new Error("No se pudo guardar el esquema: la tarifa elegida o el esquema ya no existen en este parque.")
+    }
+    return esquema
+  }, PATHS)
 }
 
 export async function deleteEsquemaAction(id: string) {

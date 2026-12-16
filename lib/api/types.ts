@@ -588,6 +588,8 @@ export interface CoberturaIngresos {
   /** > 0 ⇒ el total puede estar incompleto. */
   registrosSinIngreso: number
   ultimoIngresoCalculadoEn: string | null
+  /** Hay cambios de esquemas cuyo recálculo no terminó (backend spec 028). */
+  recalculoPendiente?: boolean
 }
 
 export interface FranjaResumenIngreso {

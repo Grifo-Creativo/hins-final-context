@@ -3,7 +3,7 @@ import { NextResponse } from "next/server"
 import { ForbiddenError, UnauthorizedError } from "@/lib/api/client"
 import { listNombresTarifa } from "@/lib/api/esquema-catalogo"
 import { getFranjasEfectivas, listEsquemas } from "@/lib/api/esquemas-tarifarios"
-import { parsePage } from "@/lib/api/paginated"
+import { clampPage, parsePage } from "@/lib/api/paginated"
 import { getMe } from "@/lib/api/usuarios"
 import type { Destino } from "@/lib/api/types"
 import { getArgentinaTodayIso } from "@/lib/argentina-day-range"
@@ -30,11 +30,18 @@ export async function GET(request: Request, { params }: RouteParams) {
       return NextResponse.json({ message: "Sin permisos" }, { status: 403 })
     }
     const canWrite = role === "HINS_ADMIN"
-    const [efectivas, historial, catalogo] = await Promise.all([
+    const page = parsePage(searchParams.get("page") ?? undefined)
+    const [efectivas, primera, catalogo] = await Promise.all([
       getFranjasEfectivas(destino, fecha),
-      listEsquemas(destino, { page: parsePage(searchParams.get("page") ?? undefined) }),
+      listEsquemas(destino, { page }),
       canWrite ? listNombresTarifa(parqueId) : Promise.resolve([]),
     ])
+    // Tras borrar el último registro de una página se retrocede a la última válida.
+    let historial = primera
+    const valida = clampPage(page, historial.total, historial.limit)
+    if (historial.items.length === 0 && historial.total > 0 && valida !== page) {
+      historial = await listEsquemas(destino, { page: valida })
+    }
     return NextResponse.json({ efectivas, historial, catalogo, canWrite, fecha })
   } catch (error) {
     if (error instanceof UnauthorizedError) {

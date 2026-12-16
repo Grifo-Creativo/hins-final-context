@@ -40,6 +40,11 @@ const toMinutes = (hhmm: string): number => {
 
 const own = (v: unknown): string => (v === null || v === undefined ? "" : String(v))
 
+/** Única unidad que el backend admite en una franja; vacío = la de la tarifa. */
+export const UNIDAD_FRANJA = "ARS/kWh"
+
+const unidadPermitida = (u: string): string => (u.trim().toLowerCase() === UNIDAD_FRANJA.toLowerCase() ? UNIDAD_FRANJA : "")
+
 function isEfectiva(f: Franja | FranjaEfectiva): f is FranjaEfectiva {
   return typeof f.valorEnergia === "object" && f.valorEnergia !== null
 }
@@ -55,14 +60,14 @@ export function franjasToForm(franjas: readonly (Franja | FranjaEfectiva)[]): Re
         ...base,
         valorEnergia: propio(f.valorEnergia),
         valorInyeccion: propio(f.valorInyeccion),
-        unidad: propio(f.unidad),
+        unidad: unidadPermitida(propio(f.unidad)),
       }
     } else {
       result[f.tipo] = {
         ...base,
         valorEnergia: own(f.valorEnergia),
         valorInyeccion: own(f.valorInyeccion),
-        unidad: own(f.unidad),
+        unidad: unidadPermitida(own(f.unidad)),
       }
     }
   }
@@ -151,9 +156,29 @@ export function toCreateDto(form: EsquemaFormValues): CreateEsquemaDto {
   return { vigenteDesde: form.vigenteDesde, franjas: toFranjaDtos(form) }
 }
 
-/** `vigenteDesde` solo se envía en esquemas FUTUROS (en los vigentes no es editable). */
+/** `vigenteDesde` solo se envía si cambió. */
 export function toUpdateDto(form: EsquemaFormValues, esquema: Esquema): UpdateEsquemaDto {
   const dto: UpdateEsquemaDto = { franjas: toFranjaDtos(form) }
-  if (esquema.estado === "FUTURA") dto.vigenteDesde = form.vigenteDesde
+  if (form.vigenteDesde !== esquema.vigenteDesde) dto.vigenteDesde = form.vigenteDesde
   return dto
+}
+
+const esFechaHasta = (fecha: string | undefined, hoy: string): boolean =>
+  !!fecha && /^\d{4}-\d{2}-\d{2}$/.test(fecha) && fecha <= hoy
+
+/** Guardar recalcula ingresos si la fecha nueva o la original es hoy o anterior. */
+export function afectaIngresos(fechaNueva: string, hoy: string, fechaOriginal?: string): boolean {
+  return esFechaHasta(fechaNueva, hoy) || esFechaHasta(fechaOriginal, hoy)
+}
+
+export function avisoBorrado({ esSocio, tieneAnterior }: { esSocio: boolean; tieneAnterior: boolean }): string {
+  if (tieneAnterior) return "El esquema anterior pasará a cubrir ese período y se recalcularán los ingresos."
+  return esSocio
+    ? "En los días que queden sin esquema propio regirá el del parque y se recalcularán los ingresos."
+    : "Los días que queden sin esquema perderán sus ingresos."
+}
+
+/** El historial llega del más reciente al más antiguo. */
+export function tieneEsquemaAnterior(page: number, limit: number, total: number, index: number): boolean {
+  return (page - 1) * limit + index + 1 < total
 }

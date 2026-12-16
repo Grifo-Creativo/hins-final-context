@@ -1,7 +1,10 @@
 import { describe, it, expect } from "vitest"
 
 import {
+  afectaIngresos,
   aplicarHorarios,
+  avisoBorrado,
+  tieneEsquemaAnterior,
   emptyFranjasForm,
   franjasToForm,
   toCreateDto,
@@ -144,12 +147,16 @@ describe("toCreateDto / toUpdateDto", () => {
     expect("horaInicio" in resto).toBe(false)
   })
 
-  it("toUpdateDto envía vigenteDesde solo si el esquema es FUTURO", () => {
+  it("toUpdateDto envía vigenteDesde solo si cambió, con cualquier estado", () => {
     const f = valid()
-    const base = { id: "1", destino: { tipo: "PARQUE", id: "p" }, vigenteDesde: "2026-11-01", vigenteHasta: null, franjas: [] }
-    expect(toUpdateDto(f, { ...base, estado: "VIGENTE" } as unknown as Esquema).vigenteDesde).toBeUndefined()
-    expect(toUpdateDto(f, { ...base, estado: "FUTURA" } as unknown as Esquema).vigenteDesde).toBe("2026-11-01")
-    expect(toUpdateDto(f, { ...base, estado: "FUTURA" } as unknown as Esquema).franjas).toHaveLength(3)
+    const base = { id: "1", destino: { tipo: "PARQUE", id: "p" }, vigenteHasta: null, franjas: [] }
+    for (const estado of ["HISTORICA", "VIGENTE", "FUTURA"]) {
+      const igual = { ...base, estado, vigenteDesde: "2026-11-01" } as unknown as Esquema
+      const distinto = { ...base, estado, vigenteDesde: "2026-10-01" } as unknown as Esquema
+      expect(toUpdateDto(f, igual).vigenteDesde).toBeUndefined()
+      expect(toUpdateDto(f, distinto).vigenteDesde).toBe("2026-11-01")
+      expect(toUpdateDto(f, igual).franjas).toHaveLength(3)
+    }
   })
 })
 
@@ -196,5 +203,53 @@ describe("aplicarHorarios", () => {
     expect(result.VALLE.tarifaNombre).toBe("Valle")
     expect(f.franjas).toEqual(original)
     expect(validateFranjas({ ...f, franjas: result }, TARIFAS)).toBeNull()
+  })
+})
+
+describe("afectaIngresos", () => {
+  const hoy = "2026-12-16"
+  it("es verdadero si la fecha nueva u original es hoy o pasada", () => {
+    expect(afectaIngresos("2026-12-16", hoy)).toBe(true)
+    expect(afectaIngresos("2026-01-01", hoy)).toBe(true)
+    expect(afectaIngresos("2027-01-01", hoy, "2026-10-01")).toBe(true)
+  })
+  it("es falso sin fecha o con ambas futuras", () => {
+    expect(afectaIngresos("", hoy)).toBe(false)
+    expect(afectaIngresos("2027-01-01", hoy)).toBe(false)
+    expect(afectaIngresos("2027-01-01", hoy, "2027-02-01")).toBe(false)
+  })
+})
+
+describe("borrado de esquemas", () => {
+  it("describe el efecto según destino y esquema anterior", () => {
+    const conAnterior = "El esquema anterior pasará a cubrir ese período y se recalcularán los ingresos."
+    expect(avisoBorrado({ esSocio: false, tieneAnterior: true })).toBe(conAnterior)
+    expect(avisoBorrado({ esSocio: true, tieneAnterior: true })).toBe(conAnterior)
+    expect(avisoBorrado({ esSocio: false, tieneAnterior: false })).toBe(
+      "Los días que queden sin esquema perderán sus ingresos."
+    )
+    expect(avisoBorrado({ esSocio: true, tieneAnterior: false })).toBe(
+      "En los días que queden sin esquema propio regirá el del parque y se recalcularán los ingresos."
+    )
+  })
+  it("tieneEsquemaAnterior: historial del más reciente al más antiguo", () => {
+    expect(tieneEsquemaAnterior(1, 20, 2, 0)).toBe(true)
+    expect(tieneEsquemaAnterior(1, 20, 2, 1)).toBe(false)
+    expect(tieneEsquemaAnterior(1, 20, 21, 19)).toBe(true)
+    expect(tieneEsquemaAnterior(2, 20, 21, 0)).toBe(false)
+  })
+})
+
+describe("unidad de franja", () => {
+  const franja = { tipo: "PICO", horaInicio: "18:00", horaFin: "23:00", tarifaNombre: "Pico", valorEnergia: null, valorInyeccion: 1 } as const
+  it("normaliza ARS/kWh y descarta otras unidades", () => {
+    expect(franjasToForm([{ ...franja, unidad: "ars/kwh" }]).PICO.unidad).toBe("ARS/kWh")
+    expect(franjasToForm([{ ...franja, unidad: "USD/kWh" }]).PICO.unidad).toBe("")
+  })
+})
+
+describe("fechas pasadas", () => {
+  it("validateFranjas las acepta", () => {
+    expect(validateFranjas({ ...valid(), vigenteDesde: "2020-01-01" }, TARIFAS)).toBeNull()
   })
 })

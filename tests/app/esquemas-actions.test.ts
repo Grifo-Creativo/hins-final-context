@@ -69,6 +69,13 @@ describe("esquema actions", () => {
     })
   })
 
+  it("update con respuesta null (404) da un mensaje claro", async () => {
+    vi.mocked(updateEsquema).mockResolvedValue(null)
+    expect(await updateEsquemaAction("e1", {})).toEqual({
+      error: "No se pudo guardar el esquema: la tarifa elegida o el esquema ya no existen en este parque.",
+    })
+  })
+
   describe("getBandasAction", () => {
     const aviso = "No se pudieron obtener los horarios del parque. Complétalos a mano."
     const bandas = [{ tipo: "PICO", horaInicio: "18:00", horaFin: "23:00" }]

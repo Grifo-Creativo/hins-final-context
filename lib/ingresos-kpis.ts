@@ -24,6 +24,10 @@ export function hayDatosIncompletos(cobertura: CoberturaIngresos | null | undefi
   return (cobertura?.registrosSinIngreso ?? 0) > 0
 }
 
+export function hayRecalculoPendiente(cobertura: CoberturaIngresos | null | undefined): boolean {
+  return cobertura?.recalculoPendiente === true
+}
+
 export type EstadoIngresosKpis = "ok" | "sin-ingresos"
 
 export function estadoIngresosKpis(kpis: KpisIngresos): EstadoIngresosKpis {
