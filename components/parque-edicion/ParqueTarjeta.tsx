@@ -6,11 +6,11 @@ import { useCallback, useState } from "react"
 import { AvisoGuardado } from "@/components/parque-edicion/AvisoGuardado"
 import { EditarParqueSheet } from "@/components/parque-edicion/EditarParqueSheet"
 import { FotoParqueDialog } from "@/components/parque-edicion/FotoParqueDialog"
-import { ParqueDetalleDialog } from "@/components/parque-edicion/ParqueDetalleDialog"
 import { ParkDetailsCard } from "@/components/ui/park-details-card"
+import { ParkEquipmentDialog } from "@/components/ui/park-equipment-dialog"
 import { rutaFotoParque } from "@/lib/foto-parque"
 import type { Parque } from "@/lib/api/types"
-import { parqueToDetailsMetrics } from "@/lib/park-details-metrics"
+import { parqueToDetailsMetrics, parqueToDetalleItems } from "@/lib/park-details-metrics"
 
 type Overlay = "foto" | "detalle" | "editar" | null
 
@@ -57,9 +57,8 @@ export function ParqueTarjeta({
         onOpenChange={(open) => setOverlay(open ? "foto" : null)}
         onGuardado={setAviso}
       />
-      <ParqueDetalleDialog
-        parque={parque}
-        modelo={modelo}
+      <ParkEquipmentDialog
+        detail={{ parkName: parque.nombreExterno ?? "Parque", metrics: parqueToDetalleItems(parque) }}
         open={overlay === "detalle"}
         onOpenChange={(open) => setOverlay(open ? "detalle" : null)}
         onEditar={puedeEditar ? () => setOverlay("editar") : undefined}

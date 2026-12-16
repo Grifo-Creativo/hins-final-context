@@ -297,3 +297,10 @@ Solo `HINS_ADMIN` (guard `requireAdmin()` en `lib/api/guards.ts`; el backend res
 | Costos | `/gdd\|gdc\|gdcv/costos?proyectoId=` | `/costos` (GET/POST), `/costos/{id}` (PATCH/DELETE) |
 
 Piezas compartidas: `components/admin/*` (lista paginada, formulario, confirmación), `lib/crud-action.ts`, `lib/api/paginated.ts`, `lib/admin-nav.ts`.
+
+## Detalle de equipamiento del parque (specs/019-parque-equipamiento-diseno)
+
+`Parque.equipamientoDetalle` alimenta la tarjeta, el modal y la edición; el texto libre `equipamiento` ya no se muestra.
+El backend debe desplegarse antes o junto con el front.
+
+Contrato completo: [backend-contract.md](specs/019-parque-equipamiento-diseno/contracts/backend-contract.md).

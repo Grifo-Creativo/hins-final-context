@@ -79,6 +79,20 @@ export interface CreateParqueDto {
   fechaPuestaEnMarcha: string
 }
 
+/** Ficha técnica del equipamiento de un parque (spec 019). */
+export interface EquipamientoDetalle {
+  fabricante?: string | null
+  modelo?: string | null
+  potenciaNominalWp?: number | null
+  cantidadModulos?: number | null
+  tecnologiaCelda?: string | null
+  inversores?: string | null
+  estructuraMontaje?: string | null
+  sistemaDcV?: number | null
+  ratioDcAc?: number | null
+  garantiaPotencia?: string | null
+}
+
 /**
  * Los campos agregados por la spec 016 son opcionales en el tipo para tolerar
  * respuestas/fixtures anteriores; el backend siempre los devuelve (nulos si no hay dato).
@@ -95,6 +109,7 @@ export interface Parque {
   /** Potencia de acople: el backend la declara en kW (la UI la rotula kWp, ver spec 016). */
   potenciaAcopleKw?: number | null
   equipamiento?: string | null
+  equipamientoDetalle?: EquipamientoDetalle | null
   /** Número de serie del medidor principal; solo lectura. */
   numeroMedidor?: string | null
   /** Ruta de la foto (`/parques/{id}/foto?v=…`) o null. */
@@ -119,6 +134,8 @@ export interface UpdateParqueDto {
   inicioOperaciones?: string
   potenciaAcopleKw?: number | null
   equipamiento?: string | null
+  /** Objeto = reemplaza el detalle completo; `null` lo borra. */
+  equipamientoDetalle?: EquipamientoDetalle | null
   fotoUrl?: string | null
   montoInvertidoUsd?: number | null
   plazoProyectoAnios?: number | null

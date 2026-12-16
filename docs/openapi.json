@@ -353,7 +353,7 @@
     },
     "/parques/{id}": {
       "patch": {
-        "description": "Solo cambian los campos enviados. `null` borra los campos opcionales.",
+        "description": "Solo cambian los campos enviados. `null` borra los campos opcionales. `equipamientoDetalle`: un objeto reemplaza el detalle completo (un campo ausente o null queda vacío), null lo borra y omitir la clave no lo cambia.",
         "operationId": "ParquesController_update",
         "parameters": [
           {
@@ -5359,6 +5359,74 @@
           "potenciaTotalKwp"
         ]
       },
+      "EquipamientoDetalleDto": {
+        "type": "object",
+        "properties": {
+          "fabricante": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200,
+            "example": "Canadian Solar"
+          },
+          "modelo": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200,
+            "example": "HiKu7 CS7N-655MB-AG"
+          },
+          "potenciaNominalWp": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "example": 655
+          },
+          "cantidadModulos": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 1,
+            "example": 1496
+          },
+          "tecnologiaCelda": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200,
+            "example": "Mono PERC bifacial"
+          },
+          "inversores": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200,
+            "example": "Huawei SUN2000-100KTL × 10"
+          },
+          "estructuraMontaje": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200,
+            "example": "Fixed-tilt, aluminio anodizado"
+          },
+          "sistemaDcV": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "example": 1500
+          },
+          "ratioDcAc": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "example": 1.2
+          },
+          "garantiaPotencia": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200,
+            "example": "30 años (80%)"
+          }
+        }
+      },
       "ParqueResponseDto": {
         "type": "object",
         "properties": {
@@ -5397,6 +5465,16 @@
             "type": "string",
             "nullable": true,
             "description": "Equipamiento (texto libre, hasta 2000 caracteres)"
+          },
+          "equipamientoDetalle": {
+            "nullable": true,
+            "description": "La clave está siempre: null sin datos. Con datos vienen los diez campos (null en los vacíos), aunque el esquema los marque opcionales.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EquipamientoDetalleDto"
+              }
+            ]
           },
           "numeroMedidor": {
             "type": "string",
@@ -5462,7 +5540,8 @@
           "id",
           "potenciaTotalKwp",
           "fechaPuestaEnMarcha",
-          "inicioOperaciones"
+          "inicioOperaciones",
+          "equipamientoDetalle"
         ]
       },
       "UpdateParqueDto": {
@@ -5490,6 +5569,16 @@
             "type": "string",
             "nullable": true,
             "description": "Equipamiento, hasta 2000 caracteres. Opcional. Enviar null para borrar el valor; omitirlo lo deja igual."
+          },
+          "equipamientoDetalle": {
+            "nullable": true,
+            "description": "Ficha técnica del equipamiento. Un objeto reemplaza el detalle completo (un campo ausente o null queda vacío); null lo borra; omitirlo lo deja igual.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EquipamientoDetalleDto"
+              }
+            ]
           },
           "montoInvertidoUsd": {
             "type": "number",
