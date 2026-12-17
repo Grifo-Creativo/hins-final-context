@@ -1,5 +1,5 @@
 // lib/esquema-franjas.ts — lógica pura del editor de esquemas tarifarios (specs/014)
-import type { Esquema, Franja, FranjaDto, FranjaEfectiva, TipoFranja, UpdateEsquemaDto, CreateEsquemaDto } from "@/lib/api/types"
+import type { BandaHoraria, Esquema, Franja, FranjaDto, FranjaEfectiva, TipoFranja, UpdateEsquemaDto, CreateEsquemaDto, Tarifa } from "@/lib/api/types"
 
 export const TIPOS: readonly TipoFranja[] = ["RESTO", "PICO", "VALLE"]
 
@@ -40,6 +40,11 @@ const toMinutes = (hhmm: string): number => {
 
 const own = (v: unknown): string => (v === null || v === undefined ? "" : String(v))
 
+/** Única unidad que el backend admite en una franja; vacío = la de la tarifa. */
+export const UNIDAD_FRANJA = "ARS/kWh"
+
+const unidadPermitida = (u: string): string => (u.trim().toLowerCase() === UNIDAD_FRANJA.toLowerCase() ? UNIDAD_FRANJA : "")
+
 function isEfectiva(f: Franja | FranjaEfectiva): f is FranjaEfectiva {
   return typeof f.valorEnergia === "object" && f.valorEnergia !== null
 }
@@ -55,17 +60,81 @@ export function franjasToForm(franjas: readonly (Franja | FranjaEfectiva)[]): Re
         ...base,
         valorEnergia: propio(f.valorEnergia),
         valorInyeccion: propio(f.valorInyeccion),
-        unidad: propio(f.unidad),
+        unidad: unidadPermitida(propio(f.unidad)),
       }
     } else {
       result[f.tipo] = {
         ...base,
         valorEnergia: own(f.valorEnergia),
         valorInyeccion: own(f.valorInyeccion),
-        unidad: own(f.unidad),
+        unidad: unidadPermitida(own(f.unidad)),
       }
     }
   }
+  return result
+}
+
+export type CampoValor = "valorEnergia" | "valorInyeccion" | "unidad"
+
+/** Campos editados a mano por franja; que exista la entrada indica que la franja copia del catálogo. */
+export type FranjasCopiadas = Partial<Record<TipoFranja, Set<CampoValor>>>
+
+export function nombresTarifa(tarifas: readonly Tarifa[]): string[] {
+  return [...new Set(tarifas.map((t) => t.nombre))].sort((a, b) => a.localeCompare(b, "es"))
+}
+
+/** Versión de la tarifa que rige en `fecha`: la de mayor `vigenteDesde` que no la supera. */
+export function tarifaVigente(tarifas: readonly Tarifa[], nombre: string, fecha: string): Tarifa | undefined {
+  let vigente: Tarifa | undefined
+  for (const t of tarifas) {
+    // El backend puede enviar la fecha con hora: se compara solo el día.
+    if (t.nombre !== nombre || t.vigenteDesde.slice(0, 10) > fecha) continue
+    if (!vigente || t.vigenteDesde.slice(0, 10) > vigente.vigenteDesde.slice(0, 10)) vigente = t
+  }
+  return vigente
+}
+
+/** Copia en la franja los valores de su tarifa, salvo los campos editados. */
+export function copiarTarifa(
+  franja: FranjaFormValues,
+  tarifas: readonly Tarifa[],
+  fecha: string,
+  editados: ReadonlySet<CampoValor>
+): FranjaFormValues {
+  const t = tarifaVigente(tarifas, franja.tarifaNombre, fecha)
+  return {
+    ...franja,
+    valorEnergia: editados.has("valorEnergia") ? franja.valorEnergia : own(t?.valorEnergia),
+    valorInyeccion: editados.has("valorInyeccion") ? franja.valorInyeccion : own(t?.valorInyeccion),
+    unidad: editados.has("unidad") ? franja.unidad : unidadPermitida(own(t?.unidad)),
+  }
+}
+
+/** Franjas efectivas como punto de partida: valores del catálogo y encima los propios. */
+export function franjasDesdeEfectiva(
+  precarga: readonly FranjaEfectiva[],
+  tarifas: readonly Tarifa[],
+  fecha: string
+): { franjas: Record<TipoFranja, FranjaFormValues>; editados: FranjasCopiadas } {
+  const franjas = franjasToForm(precarga)
+  const editados: FranjasCopiadas = {}
+  for (const { tipo } of precarga) {
+    const propios = new Set<CampoValor>(
+      (["valorEnergia", "valorInyeccion", "unidad"] as const).filter((campo) => franjas[tipo][campo] !== "")
+    )
+    editados[tipo] = propios
+    franjas[tipo] = copiarTarifa(franjas[tipo], tarifas, fecha, propios)
+  }
+  return { franjas, editados }
+}
+
+/** Copia las franjas escribiendo solo los horarios de cada tipo. */
+export function aplicarHorarios(
+  franjas: Record<TipoFranja, FranjaFormValues>,
+  horarios: readonly BandaHoraria[]
+): Record<TipoFranja, FranjaFormValues> {
+  const result = { ...franjas }
+  for (const { tipo, horaInicio, horaFin } of horarios) result[tipo] = { ...result[tipo], horaInicio, horaFin }
   return result
 }
 
@@ -80,12 +149,12 @@ function validateValor(raw: string, label: string, tipo: string): string | null 
 /** Valida el formulario; devuelve un mensaje de error o null. El backend sigue siendo la autoridad. */
 export function validateFranjas(form: EsquemaFormValues, catalogo: readonly string[]): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(form.vigenteDesde)) return "Indica la fecha de vigencia."
-  if (catalogo.length === 0) return "No hay tarifas en el catálogo: crea una tarifa antes de definir un esquema."
+  if (catalogo.length === 0) return "Este parque no tiene tarifas: crea una antes de definir un esquema."
 
   for (const tipo of TIPOS) {
     const f = form.franjas[tipo]
     if (!f.tarifaNombre) return `Elige la tarifa de la franja ${tipo}.`
-    if (!catalogo.includes(f.tarifaNombre)) return `La tarifa "${f.tarifaNombre}" no está en el catálogo.`
+    if (!catalogo.includes(f.tarifaNombre)) return `La tarifa "${f.tarifaNombre}" no está en las tarifas de este parque.`
     for (const [raw, label] of [
       [f.valorEnergia, "El valor de energía"],
       [f.valorInyeccion, "El valor de inyección"],
@@ -141,9 +210,29 @@ export function toCreateDto(form: EsquemaFormValues): CreateEsquemaDto {
   return { vigenteDesde: form.vigenteDesde, franjas: toFranjaDtos(form) }
 }
 
-/** `vigenteDesde` solo se envía en esquemas FUTUROS (en los vigentes no es editable). */
+/** `vigenteDesde` solo se envía si cambió. */
 export function toUpdateDto(form: EsquemaFormValues, esquema: Esquema): UpdateEsquemaDto {
   const dto: UpdateEsquemaDto = { franjas: toFranjaDtos(form) }
-  if (esquema.estado === "FUTURA") dto.vigenteDesde = form.vigenteDesde
+  if (form.vigenteDesde !== esquema.vigenteDesde) dto.vigenteDesde = form.vigenteDesde
   return dto
+}
+
+const esFechaHasta = (fecha: string | undefined, hoy: string): boolean =>
+  !!fecha && /^\d{4}-\d{2}-\d{2}$/.test(fecha) && fecha <= hoy
+
+/** Guardar recalcula ingresos si la fecha nueva o la original es hoy o anterior. */
+export function afectaIngresos(fechaNueva: string, hoy: string, fechaOriginal?: string): boolean {
+  return esFechaHasta(fechaNueva, hoy) || esFechaHasta(fechaOriginal, hoy)
+}
+
+export function avisoBorrado({ esSocio, tieneAnterior }: { esSocio: boolean; tieneAnterior: boolean }): string {
+  if (tieneAnterior) return "El esquema anterior pasará a cubrir ese período y se recalcularán los ingresos."
+  return esSocio
+    ? "En los días que queden sin esquema propio regirá el del parque y se recalcularán los ingresos."
+    : "Los días que queden sin esquema perderán sus ingresos."
+}
+
+/** El historial llega del más reciente al más antiguo. */
+export function tieneEsquemaAnterior(page: number, limit: number, total: number, index: number): boolean {
+  return (page - 1) * limit + index + 1 < total
 }

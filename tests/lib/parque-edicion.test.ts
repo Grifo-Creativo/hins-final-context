@@ -32,6 +32,19 @@ function parque(extra: Partial<Parque> = {}): Parque {
   }
 }
 
+const SIN_DETALLE = {
+  fabricante: "",
+  modelo: "",
+  potenciaNominalWp: "",
+  cantidadModulos: "",
+  tecnologiaCelda: "",
+  inversores: "",
+  estructuraMontaje: "",
+  sistemaDcV: "",
+  ratioDcAc: "",
+  garantiaPotencia: "",
+}
+
 describe("inicio de operaciones", () => {
   it("aInicioOperaciones arma YYYY-MM", () => {
     expect(aInicioOperaciones(5, 2024)).toBe("2024-05")
@@ -59,14 +72,14 @@ describe("parqueAFormState", () => {
       anioInicio: "2024",
       capacidadKwp: "1.250",
       acopleKwp: "1.020",
-      equipamiento: "Jinko Tiger Neo 72HL4",
+      ...SIN_DETALLE,
     })
   })
 
   it("null → cadena vacía", () => {
-    const s = parqueAFormState(parque({ potenciaAcopleKw: null, equipamiento: null, nombreExterno: null }))
+    const s = parqueAFormState(parque({ potenciaAcopleKw: null, equipamientoDetalle: null, nombreExterno: null }))
     expect(s.acopleKwp).toBe("")
-    expect(s.equipamiento).toBe("")
+    expect(s).toMatchObject(SIN_DETALLE)
     expect(s.nombre).toBe("")
   })
 })
@@ -96,10 +109,6 @@ describe("validarParqueForm", () => {
     expect(validarParqueForm({ ...base, acopleKwp: "0" }).acopleKwp).toBeUndefined()
   })
 
-  it("equipamiento de más de 2000 caracteres", () => {
-    expect(validarParqueForm({ ...base, equipamiento: "x".repeat(2001) }).equipamiento).toBeTruthy()
-  })
-
   it("mes o año inválidos", () => {
     expect(validarParqueForm({ ...base, mesInicio: "" }).inicio).toBeTruthy()
     expect(validarParqueForm({ ...base, anioInicio: "" }).inicio).toBeTruthy()
@@ -117,10 +126,6 @@ describe("diffParqueForm", () => {
     expect(diffParqueForm(inicial, { ...inicial, nombre: "  Nuevo  " })).toEqual({ nombreExterno: "Nuevo" })
   })
 
-  it("vaciar equipamiento → null", () => {
-    expect(diffParqueForm(inicial, { ...inicial, equipamiento: "" })).toEqual({ equipamiento: null })
-  })
-
   it("vaciar acople → null; cambiarlo → número", () => {
     expect(diffParqueForm(inicial, { ...inicial, acopleKwp: "" })).toEqual({ potenciaAcopleKw: null })
     expect(diffParqueForm(inicial, { ...inicial, acopleKwp: "1.100" })).toEqual({ potenciaAcopleKw: 1100 })
@@ -135,7 +140,71 @@ describe("diffParqueForm", () => {
   })
 
   it("campo opcional que ya estaba vacío y sigue vacío → sin cambio", () => {
-    const sinAcople = parqueAFormState(parque({ potenciaAcopleKw: null, equipamiento: null }))
+    const sinAcople = parqueAFormState(parque({ potenciaAcopleKw: null, equipamientoDetalle: null }))
     expect(diffParqueForm(sinAcople, { ...sinAcople })).toEqual({})
+  })
+})
+
+describe("detalle de equipamiento", () => {
+  const detalle = { fabricante: "Canadian Solar", cantidadModulos: 1496, ratioDcAc: 1.2 }
+  const inicial = parqueAFormState(parque({ equipamientoDetalle: detalle }))
+  const VACIO = Object.fromEntries(Object.keys(SIN_DETALLE).map((campo) => [campo, null]))
+
+  it("precarga como texto es-AR", () => {
+    expect(inicial).toMatchObject({
+      ...SIN_DETALLE,
+      fabricante: "Canadian Solar",
+      cantidadModulos: "1.496",
+      ratioDcAc: "1,2",
+    })
+  })
+
+  it("todo vacío es válido", () => {
+    expect(validarParqueForm(parqueAFormState(parque()))).toEqual({})
+  })
+
+  it.each(["potenciaNominalWp", "cantidadModulos", "sistemaDcV", "ratioDcAc"] as const)(
+    "%s rechaza no numérico, 0 y negativo",
+    (campo) => {
+      for (const v of ["abc", "0", "-5"]) {
+        expect(validarParqueForm({ ...inicial, [campo]: v })[campo]).toBeTruthy()
+      }
+      expect(validarParqueForm({ ...inicial, [campo]: "12" })[campo]).toBeUndefined()
+    }
+  )
+
+  it("la cantidad de módulos es entera", () => {
+    expect(validarParqueForm({ ...inicial, cantidadModulos: "1,5" }).cantidadModulos).toBeTruthy()
+  })
+
+  it.each(["fabricante", "modelo", "tecnologiaCelda", "inversores", "estructuraMontaje", "garantiaPotencia"] as const)(
+    "%s admite hasta 200 caracteres",
+    (campo) => {
+      expect(validarParqueForm({ ...inicial, [campo]: "x".repeat(200) })[campo]).toBeUndefined()
+      expect(validarParqueForm({ ...inicial, [campo]: "x".repeat(201) })[campo]).toBeTruthy()
+    }
+  )
+
+  it("sin cambios no envía la clave (tampoco con solo espacios)", () => {
+    expect(diffParqueForm(inicial, { ...inicial, modelo: "   " })).toEqual({})
+    expect(diffParqueForm(inicial, { ...inicial, nombre: "Nuevo" })).toEqual({ nombreExterno: "Nuevo" })
+  })
+
+  it("un cambio envía el objeto completo", () => {
+    expect(diffParqueForm(inicial, { ...inicial, modelo: " HiKu7 ", sistemaDcV: "1.500" })).toEqual({
+      equipamientoDetalle: {
+        ...VACIO,
+        fabricante: "Canadian Solar",
+        modelo: "HiKu7",
+        cantidadModulos: 1496,
+        ratioDcAc: 1.2,
+        sistemaDcV: 1500,
+      },
+    })
+  })
+
+  it("vaciar todo → null", () => {
+    const vaciado = { ...inicial, fabricante: "", cantidadModulos: "", ratioDcAc: "  " }
+    expect(diffParqueForm(inicial, vaciado)).toEqual({ equipamientoDetalle: null })
   })
 })

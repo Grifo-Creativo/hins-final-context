@@ -15,9 +15,9 @@ describe("runCrudAction", () => {
   beforeEach(() => vi.clearAllMocks())
 
   it("devuelve la entidad y revalida", async () => {
-    const result = await runCrudAction(async () => ({ id: "1" }), "/main/tarifas")
+    const result = await runCrudAction(async () => ({ id: "1" }), "/gdd/tarifas")
     expect(result).toEqual({ entidad: { id: "1" } })
-    expect(revalidatePath).toHaveBeenCalledWith("/main/tarifas")
+    expect(revalidatePath).toHaveBeenCalledWith("/gdd/tarifas")
   })
 
   it("revalida varias rutas", async () => {

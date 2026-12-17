@@ -5,10 +5,10 @@ import { buildMainNav, buildParkNav } from "@/lib/admin-nav"
 const titles = (items: { title: string }[]) => items.map((i) => i.title)
 
 describe("buildMainNav", () => {
-  it("admin ve Proyectos, Tarifas y Tipos de cambio", () => {
+  it("admin ve Proyectos y Tipos de cambio", () => {
     const nav = buildMainNav("HINS_ADMIN")
-    expect(titles(nav)).toEqual(["Proyectos", "Tarifas", "Tipos de cambio"])
-    expect(nav.map((i) => i.href)).toEqual(["/main", "/main/tarifas", "/main/tipos-cambio"])
+    expect(titles(nav)).toEqual(["Proyectos", "Tipos de cambio"])
+    expect(nav.map((i) => i.href)).toEqual(["/main", "/main/tipos-cambio"])
   })
 
   it.each(["GDD_OWNER", "AGC", "SOCIO", null] as const)("%s solo ve Proyectos", (role) => {

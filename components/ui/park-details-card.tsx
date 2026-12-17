@@ -3,7 +3,7 @@
 
 import { useState } from "react"
 import Image from "next/image"
-import { CameraIcon, InfoIcon, ServerCrashIcon } from "lucide-react"
+import { CameraIcon, ServerCrashIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { CardWithContent } from "@/components/ui/card-with-content"
@@ -39,7 +39,7 @@ export type ParkDetailsCardProps = {
   equipmentDetail?: ParkEquipmentDetail
   /** Spec 018: muestra el botón de cámara sobre la foto (solo con permiso de edición). */
   onCambiarFoto?: () => void
-  /** Spec 018: muestra el botón "Detalle" al pie (tiene prioridad sobre `equipmentDetail`). */
+  /** Acción del botón "Detalle de equipamiento" (tiene prioridad sobre `equipmentDetail`). */
   onDetalle?: () => void
 }
 
@@ -128,20 +128,15 @@ export function ParkDetailsCard({
                 />
               ))}
             </div>
-            {onDetalle ? (
-              <Button type="button" variant="outline" className="mt-auto w-full shadow-xs" onClick={onDetalle}>
-                <InfoIcon aria-hidden />
-                Detalle
-              </Button>
-            ) : equipmentDetail ? (
+            {onDetalle || equipmentDetail ? (
               <Button
                 type="button"
                 variant="outline"
                 className="mt-auto w-full shadow-xs"
-                onClick={() => setEquipmentOpen(true)}
+                onClick={onDetalle ?? (() => setEquipmentOpen(true))}
               >
                 <ServerCrashIcon aria-hidden />
-                Detalle
+                Detalle de equipamiento
               </Button>
             ) : null}
           </div>

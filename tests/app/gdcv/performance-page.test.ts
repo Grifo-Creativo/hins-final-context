@@ -60,7 +60,7 @@ import { listSocios } from "@/lib/api/socios"
 import { getConsolidadoMedidorPrincipal } from "@/lib/api/medidor-principal"
 import { getIngresosKpis, getIngresosPorSocio } from "@/lib/api/ingresos"
 import { getCurrentRole } from "@/lib/api/guards"
-import GdcvPerformancePage from "@/app/gdcv/performance/page"
+import { GdcvPerformancePage } from "@/components/gdcv/GdcvPerformancePage"
 import type { ReactElement } from "react"
 
 function findViewProps(element: ReactElement): Record<string, unknown> {
@@ -107,7 +107,7 @@ describe("app/gdcv/performance/page", () => {
     vi.mocked(listEnergiaDiaria).mockResolvedValue(registrosEnergiaDiaria)
     vi.mocked(listSocios).mockResolvedValue([])
 
-    const element = await GdcvPerformancePage({ searchParams: Promise.resolve({ proyectoId: "proy-1" }) })
+    const element = await GdcvPerformancePage({ searchParams: Promise.resolve({ proyectoId: "proy-1" }), modelo: "GDCV" })
 
     expect(findViewProps(element)).toEqual(
       expect.objectContaining({
@@ -119,13 +119,24 @@ describe("app/gdcv/performance/page", () => {
     )
   })
 
+  it("pasa el modelo GDC a la vista cuando el parque es GDC", async () => {
+    vi.mocked(resolveDashboardContext).mockResolvedValue({ proyecto, parque })
+    vi.mocked(listEnergia).mockResolvedValue([])
+    vi.mocked(listEnergiaDiaria).mockResolvedValue([])
+    vi.mocked(listSocios).mockResolvedValue([])
+
+    const element = await GdcvPerformancePage({ searchParams: Promise.resolve({ proyectoId: "proy-1" }), modelo: "GDC" })
+
+    expect(findViewProps(element)).toEqual(expect.objectContaining({ modelo: "GDC" }))
+  })
+
   it("renders with registrosEnergia: null when listEnergia throws a non-Unauthorized error", async () => {
     vi.mocked(resolveDashboardContext).mockResolvedValue({ proyecto, parque })
     vi.mocked(listEnergia).mockRejectedValue(new Error("boom"))
     vi.mocked(listEnergiaDiaria).mockResolvedValue([])
     vi.mocked(listSocios).mockResolvedValue([])
 
-    const element = await GdcvPerformancePage({ searchParams: Promise.resolve({ proyectoId: "proy-1" }) })
+    const element = await GdcvPerformancePage({ searchParams: Promise.resolve({ proyectoId: "proy-1" }), modelo: "GDCV" })
 
     expect(findViewProps(element)).toEqual(
       expect.objectContaining({ registrosEnergia: null })
@@ -139,7 +150,7 @@ describe("app/gdcv/performance/page", () => {
     vi.mocked(listSocios).mockResolvedValue([])
 
     await expect(
-      GdcvPerformancePage({ searchParams: Promise.resolve({ proyectoId: "proy-1" }) })
+      GdcvPerformancePage({ searchParams: Promise.resolve({ proyectoId: "proy-1" }), modelo: "GDCV" })
     ).rejects.toThrow("REDIRECT:/login")
     expect(redirect).toHaveBeenCalledWith("/login")
   })
@@ -151,7 +162,7 @@ describe("app/gdcv/performance/page", () => {
     vi.mocked(listSocios).mockResolvedValue([])
 
     await expect(
-      GdcvPerformancePage({ searchParams: Promise.resolve({ proyectoId: "proy-1" }) })
+      GdcvPerformancePage({ searchParams: Promise.resolve({ proyectoId: "proy-1" }), modelo: "GDCV" })
     ).rejects.toThrow("REDIRECT:/login")
   })
 
@@ -174,7 +185,7 @@ describe("app/gdcv/performance/page", () => {
     ]
     vi.mocked(listSocios).mockResolvedValue(socios)
 
-    const element = await GdcvPerformancePage({ searchParams: Promise.resolve({ proyectoId: "proy-1" }) })
+    const element = await GdcvPerformancePage({ searchParams: Promise.resolve({ proyectoId: "proy-1" }), modelo: "GDCV" })
 
     expect(findViewProps(element)).toEqual(expect.objectContaining({ socios }))
   })
@@ -185,7 +196,7 @@ describe("app/gdcv/performance/page", () => {
     vi.mocked(listEnergiaDiaria).mockResolvedValue([])
     vi.mocked(listSocios).mockRejectedValue(new Error("boom"))
 
-    const element = await GdcvPerformancePage({ searchParams: Promise.resolve({ proyectoId: "proy-1" }) })
+    const element = await GdcvPerformancePage({ searchParams: Promise.resolve({ proyectoId: "proy-1" }), modelo: "GDCV" })
 
     expect(findViewProps(element)).toEqual(expect.objectContaining({ socios: null }))
   })
@@ -196,7 +207,7 @@ describe("app/gdcv/performance/page", () => {
     vi.mocked(listEnergiaDiaria).mockResolvedValue([])
     vi.mocked(listSocios).mockResolvedValue([])
 
-    const element = await GdcvPerformancePage({ searchParams: Promise.resolve({ proyectoId: "proy-1" }) })
+    const element = await GdcvPerformancePage({ searchParams: Promise.resolve({ proyectoId: "proy-1" }), modelo: "GDCV" })
 
     expect(findViewProps(element)).toEqual(expect.objectContaining({ socios: [] }))
   })
@@ -208,7 +219,7 @@ describe("app/gdcv/performance/page", () => {
     vi.mocked(listSocios).mockRejectedValue(new UnauthorizedError())
 
     await expect(
-      GdcvPerformancePage({ searchParams: Promise.resolve({ proyectoId: "proy-1" }) })
+      GdcvPerformancePage({ searchParams: Promise.resolve({ proyectoId: "proy-1" }), modelo: "GDCV" })
     ).rejects.toThrow("REDIRECT:/login")
   })
 
@@ -225,7 +236,7 @@ describe("app/gdcv/performance/page", () => {
     }
     vi.mocked(getConsolidadoMedidorPrincipal).mockResolvedValue(registroDimms)
 
-    const element = await GdcvPerformancePage({ searchParams: Promise.resolve({ proyectoId: "proy-1" }) })
+    const element = await GdcvPerformancePage({ searchParams: Promise.resolve({ proyectoId: "proy-1" }), modelo: "GDCV" })
 
     expect(findViewProps(element)).toEqual(
       expect.objectContaining({
@@ -241,7 +252,7 @@ describe("app/gdcv/performance/page", () => {
     vi.mocked(listSocios).mockResolvedValue([])
     vi.mocked(getConsolidadoMedidorPrincipal).mockResolvedValue(null)
 
-    const element = await GdcvPerformancePage({ searchParams: Promise.resolve({ proyectoId: "proy-1" }) })
+    const element = await GdcvPerformancePage({ searchParams: Promise.resolve({ proyectoId: "proy-1" }), modelo: "GDCV" })
 
     expect(findViewProps(element)).toEqual(
       expect.objectContaining({
@@ -257,7 +268,7 @@ describe("app/gdcv/performance/page", () => {
     vi.mocked(listSocios).mockResolvedValue([])
     vi.mocked(getConsolidadoMedidorPrincipal).mockRejectedValue(new Error("boom"))
 
-    const element = await GdcvPerformancePage({ searchParams: Promise.resolve({ proyectoId: "proy-1" }) })
+    const element = await GdcvPerformancePage({ searchParams: Promise.resolve({ proyectoId: "proy-1" }), modelo: "GDCV" })
 
     expect(findViewProps(element)).toEqual(
       expect.objectContaining({
@@ -274,7 +285,7 @@ describe("app/gdcv/performance/page", () => {
     vi.mocked(getConsolidadoMedidorPrincipal).mockRejectedValue(new UnauthorizedError())
 
     await expect(
-      GdcvPerformancePage({ searchParams: Promise.resolve({ proyectoId: "proy-1" }) })
+      GdcvPerformancePage({ searchParams: Promise.resolve({ proyectoId: "proy-1" }), modelo: "GDCV" })
     ).rejects.toThrow("REDIRECT:/login")
   })
 
@@ -289,7 +300,7 @@ describe("app/gdcv/performance/page", () => {
     vi.mocked(listSocios).mockResolvedValue([])
     vi.mocked(getConsolidadoMedidorPrincipal).mockResolvedValue(null)
 
-    const element = await GdcvPerformancePage({ searchParams: Promise.resolve({ proyectoId: "proy-1" }) })
+    const element = await GdcvPerformancePage({ searchParams: Promise.resolve({ proyectoId: "proy-1" }), modelo: "GDCV" })
     const props = findViewProps(element)
 
     expect(Array.isArray(props.registrosDimmsPorRango)).toBe(true)
@@ -308,7 +319,7 @@ describe("app/gdcv/performance/page", () => {
 
     it("consulta KPIs con alcance PARQUE y por-socio para AGC", async () => {
       vi.mocked(getCurrentRole).mockResolvedValue("AGC")
-      const element = await GdcvPerformancePage({ searchParams: Promise.resolve({ proyectoId: "proy-1" }) })
+      const element = await GdcvPerformancePage({ searchParams: Promise.resolve({ proyectoId: "proy-1" }), modelo: "GDCV" })
 
       expect(getIngresosKpis).toHaveBeenCalledWith("parque-1", { alcance: "PARQUE" })
       expect(getIngresosPorSocio).toHaveBeenCalledWith("parque-1")
@@ -317,7 +328,7 @@ describe("app/gdcv/performance/page", () => {
 
     it("no consulta por-socio ni socios si el rol no es HINS Admin/AGC (FR-007b)", async () => {
       vi.mocked(getCurrentRole).mockResolvedValue("GDD_OWNER")
-      const element = await GdcvPerformancePage({ searchParams: Promise.resolve({ proyectoId: "proy-1" }) })
+      const element = await GdcvPerformancePage({ searchParams: Promise.resolve({ proyectoId: "proy-1" }), modelo: "GDCV" })
 
       expect(getIngresosPorSocio).not.toHaveBeenCalled()
       expect(listSocios).not.toHaveBeenCalled()
@@ -329,7 +340,7 @@ describe("app/gdcv/performance/page", () => {
     it("una falla de ingresos queda aislada: status error y la pantalla sigue", async () => {
       vi.mocked(getCurrentRole).mockResolvedValue("AGC")
       vi.mocked(getIngresosKpis).mockRejectedValue(new Error("boom"))
-      const element = await GdcvPerformancePage({ searchParams: Promise.resolve({ proyectoId: "proy-1" }) })
+      const element = await GdcvPerformancePage({ searchParams: Promise.resolve({ proyectoId: "proy-1" }), modelo: "GDCV" })
 
       expect(findViewProps(element)).toEqual(expect.objectContaining({ ingresosKpis: { status: "error" } }))
     })

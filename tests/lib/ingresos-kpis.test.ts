@@ -4,6 +4,7 @@ import {
   formatEnergiaAcumuladaTexto,
   formatVariacionPct,
   hayDatosIncompletos,
+  hayRecalculoPendiente,
   mostrarPromedioPorUsuario,
   parseMonto,
   estadoIngresosKpis,
@@ -163,5 +164,16 @@ describe("adaptadores de bloque", () => {
     expect(c.delta).toBe("No se pudo cargar")
     expect(tarifaCardFromBloque({ status: "error" }).value).toBe("—")
     expect(energiaAcumuladaFromBloque({ status: "error" })).toBe("—")
+  })
+})
+
+describe("hayRecalculoPendiente", () => {
+  const base = { registrosConEnergia: 1, registrosSinIngreso: 0, ultimoIngresoCalculadoEn: null }
+  it("solo con recalculoPendiente true", () => {
+    expect(hayRecalculoPendiente({ ...base, recalculoPendiente: true })).toBe(true)
+    expect(hayRecalculoPendiente({ ...base, recalculoPendiente: false })).toBe(false)
+    expect(hayRecalculoPendiente(base)).toBe(false)
+    expect(hayRecalculoPendiente(null)).toBe(false)
+    expect(hayRecalculoPendiente(undefined)).toBe(false)
   })
 })

@@ -23,6 +23,10 @@ interface EntityCrudViewProps<T extends { id: string }, C, U> {
   toolbar?: ReactNode
   /** Si la carga falló, muestra el error con "Reintentar". */
   loadError?: string | null
+  /** Sin botón de crear ni acciones por fila. */
+  readOnly?: boolean
+  /** Reemplaza el texto por defecto de lista vacía. */
+  emptyMessage?: string
 }
 
 type Dialogo = { kind: "create" } | { kind: "edit"; row: unknown } | { kind: "delete"; row: unknown } | null
@@ -35,6 +39,8 @@ export function EntityCrudView<T extends { id: string }, C, U>({
   limit,
   toolbar,
   loadError,
+  readOnly,
+  emptyMessage,
 }: EntityCrudViewProps<T, C, U>) {
   const router = useRouter()
   const [dialog, setDialog] = useState<Dialogo>(null)
@@ -78,19 +84,21 @@ export function EntityCrudView<T extends { id: string }, C, U>({
     <div className="bg-white rounded-xl shadow-xs">
       <div className="flex items-center justify-between p-6 pb-0">
         <Heading level="h3">{config.title}</Heading>
-        <Button
-          type="button"
-          size="icon"
-          className="md:w-auto md:px-2.5 md:gap-2 shadow-xs"
-          title={config.createLabel}
-          onClick={() => {
-            setNotice(null)
-            setDialog({ kind: "create" })
-          }}
-        >
-          <PlusIcon className="size-4" aria-hidden />
-          <span className="hidden md:inline">{config.createLabel}</span>
-        </Button>
+        {readOnly ? null : (
+          <Button
+            type="button"
+            size="icon"
+            className="md:w-auto md:px-2.5 md:gap-2 shadow-xs"
+            title={config.createLabel}
+            onClick={() => {
+              setNotice(null)
+              setDialog({ kind: "create" })
+            }}
+          >
+            <PlusIcon className="size-4" aria-hidden />
+            <span className="hidden md:inline">{config.createLabel}</span>
+          </Button>
+        )}
       </div>
 
       {toolbar}
@@ -120,7 +128,10 @@ export function EntityCrudView<T extends { id: string }, C, U>({
             page={page}
             total={total}
             limit={limit}
-            emptyMessage={`Aún no hay ${config.title.toLowerCase()}. Usa “${config.createLabel}” para agregar la primera.`}
+            emptyMessage={
+              emptyMessage ?? `Aún no hay ${config.title.toLowerCase()}. Usa “${config.createLabel}” para agregar la primera.`
+            }
+            readOnly={readOnly}
             canMutate={config.canMutate}
             onEdit={(row) => {
               setNotice(null)

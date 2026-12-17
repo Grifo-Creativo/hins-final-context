@@ -7,7 +7,7 @@ import { EsquemaPanel } from "@/components/esquemas/EsquemaPanel"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { PaginatedResponse } from "@/lib/api/paginated"
-import type { Esquema, FranjasEfectivas } from "@/lib/api/types"
+import type { Esquema, FranjasEfectivas, Tarifa } from "@/lib/api/types"
 import { getArgentinaTodayIso } from "@/lib/argentina-day-range"
 import { DIALOG_BODY_SCROLL, DIALOG_HEADER_FLUSH } from "@/lib/dialog-layout"
 import { cn } from "@/lib/utils"
@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils"
 interface TarifasData {
   efectivas: FranjasEfectivas | null
   historial: PaginatedResponse<Esquema>
-  catalogo: string[]
+  catalogo: Tarifa[]
   canWrite: boolean
 }
 

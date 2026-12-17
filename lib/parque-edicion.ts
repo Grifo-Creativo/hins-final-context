@@ -1,8 +1,30 @@
-import type { Parque, UpdateParqueDto } from "@/lib/api/types"
+import type { EquipamientoDetalle, Parque, UpdateParqueDto } from "@/lib/api/types"
 import { formatNumeroEsAr, parseNumeroEsAr } from "@/lib/numero-es-ar"
 
+/** Campos del detalle de equipamiento, en el orden del diseño (spec 019). */
+export const CAMPOS_EQUIPAMIENTO = [
+  { campo: "fabricante", label: "Fabricante" },
+  { campo: "modelo", label: "Modelo" },
+  { campo: "potenciaNominalWp", label: "Potencia nominal", numerico: true, sufijo: "Wp" },
+  { campo: "cantidadModulos", label: "Cantidad de módulos", numerico: true, entero: true, sufijo: "u." },
+  { campo: "tecnologiaCelda", label: "Tecnología celda" },
+  { campo: "inversores", label: "Inversores" },
+  { campo: "estructuraMontaje", label: "Estructura de montaje" },
+  { campo: "sistemaDcV", label: "Sistema DC", numerico: true, sufijo: "V" },
+  { campo: "ratioDcAc", label: "Ratio DC/AC", numerico: true },
+  { campo: "garantiaPotencia", label: "Garantía de potencia" },
+] as const satisfies readonly {
+  campo: keyof EquipamientoDetalle
+  label: string
+  numerico?: boolean
+  entero?: boolean
+  sufijo?: string
+}[]
+
+type CampoEquipamiento = (typeof CAMPOS_EQUIPAMIENTO)[number]["campo"]
+
 /** Valores tal como se tipean/seleccionan en el panel "Editar datos del parque". */
-export interface ParqueFormState {
+export interface ParqueFormState extends Record<CampoEquipamiento, string> {
   nombre: string
   /** Mes de inicio, "1".."12". */
   mesInicio: string
@@ -10,11 +32,10 @@ export interface ParqueFormState {
   anioInicio: string
   capacidadKwp: string
   acopleKwp: string
-  equipamiento: string
 }
 
 export type ParqueFormErrores = Partial<
-  Record<"nombre" | "inicio" | "capacidadKwp" | "acopleKwp" | "equipamiento", string>
+  Record<"nombre" | "inicio" | "capacidadKwp" | "acopleKwp" | CampoEquipamiento, string>
 >
 
 export const MESES = [
@@ -37,7 +58,7 @@ export const SELECT_NATIVO_CLASS =
   "h-8 w-full min-w-0 rounded-md border border-input bg-transparent px-2.5 py-1 text-base outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive dark:bg-input/30"
 
 const NOMBRE_MAX = 200
-const EQUIPAMIENTO_MAX = 2000
+const TEXTO_EQUIPAMIENTO_MAX = 200
 
 export function aInicioOperaciones(mes: number, anio: number): string {
   return `${anio}-${String(mes).padStart(2, "0")}`
@@ -54,6 +75,15 @@ export function aniosDisponibles(anioActual: number): number[] {
   return Array.from({ length: hasta - 2000 + 1 }, (_, i) => 2000 + i)
 }
 
+function detalleAFormState(detalle?: EquipamientoDetalle | null): Record<CampoEquipamiento, string> {
+  return Object.fromEntries(
+    CAMPOS_EQUIPAMIENTO.map(({ campo }) => {
+      const valor = detalle?.[campo]
+      return [campo, typeof valor === "number" ? formatNumeroEsAr(valor) : (valor ?? "")]
+    })
+  ) as Record<CampoEquipamiento, string>
+}
+
 export function parqueAFormState(parque: Parque): ParqueFormState {
   const inicio = parque.inicioOperaciones ?? parque.fechaPuestaEnMarcha.slice(0, 7)
   const { mes, anio } = desdeInicioOperaciones(inicio)
@@ -63,7 +93,7 @@ export function parqueAFormState(parque: Parque): ParqueFormState {
     anioInicio: String(anio),
     capacidadKwp: formatNumeroEsAr(parque.potenciaTotalKwp),
     acopleKwp: formatNumeroEsAr(parque.potenciaAcopleKw ?? null),
-    equipamiento: parque.equipamiento ?? "",
+    ...detalleAFormState(parque.equipamientoDetalle),
   }
 }
 
@@ -89,11 +119,34 @@ export function validarParqueForm(state: ParqueFormState): ParqueFormErrores {
   if (acople === "invalido") errores.acopleKwp = "Ingresá un número válido."
   else if (acople !== null && acople < 0) errores.acopleKwp = "No puede ser negativa."
 
-  if (state.equipamiento.length > EQUIPAMIENTO_MAX) {
-    errores.equipamiento = `Máximo ${EQUIPAMIENTO_MAX} caracteres.`
+  for (const config of CAMPOS_EQUIPAMIENTO) {
+    const texto = state[config.campo].trim()
+    if (!("numerico" in config)) {
+      if (texto.length > TEXTO_EQUIPAMIENTO_MAX) {
+        errores[config.campo] = `Máximo ${TEXTO_EQUIPAMIENTO_MAX} caracteres.`
+      }
+      continue
+    }
+    const numero = parseNumeroEsAr(texto)
+    if (numero === "invalido") errores[config.campo] = "Ingresá un número válido."
+    else if (numero !== null && numero <= 0) errores[config.campo] = "Debe ser mayor que 0."
+    else if (numero !== null && "entero" in config && !Number.isInteger(numero)) {
+      errores[config.campo] = "Debe ser un número entero."
+    }
   }
 
   return errores
+}
+
+/** El backend reemplaza el detalle completo: se envían los diez campos, o `null` si no queda ninguno. */
+function formStateADetalle(state: ParqueFormState): EquipamientoDetalle | null {
+  const entradas = CAMPOS_EQUIPAMIENTO.map((config) => {
+    const texto = state[config.campo].trim()
+    if (!("numerico" in config)) return [config.campo, texto || null] as const
+    const numero = parseNumeroEsAr(texto)
+    return [config.campo, typeof numero === "number" ? numero : null] as const
+  })
+  return entradas.every(([, valor]) => valor === null) ? null : Object.fromEntries(entradas)
 }
 
 /** Solo los campos modificados (FR-008). Vaciar un opcional que tenía valor → `null`. */
@@ -115,9 +168,8 @@ export function diffParqueForm(inicial: ParqueFormState, actual: ParqueFormState
   const acopleActual = parseNumeroEsAr(actual.acopleKwp)
   if (acopleActual !== "invalido" && acopleActual !== acopleInicial) dto.potenciaAcopleKw = acopleActual
 
-  const equipInicial = inicial.equipamiento.trim()
-  const equipActual = actual.equipamiento.trim()
-  if (equipActual !== equipInicial) dto.equipamiento = equipActual === "" ? null : equipActual
+  const cambioDetalle = CAMPOS_EQUIPAMIENTO.some(({ campo }) => actual[campo].trim() !== inicial[campo].trim())
+  if (cambioDetalle) dto.equipamientoDetalle = formStateADetalle(actual)
 
   return dto
 }

@@ -2,7 +2,7 @@
 import type { EntityConfig } from "@/components/admin/types"
 import { SoftBadge } from "@/components/ui/soft-badge"
 import { StatusBadge } from "@/components/ui/status-badge"
-import { createTarifaAction, deleteTarifaAction, updateTarifaAction } from "@/app/main/tarifas/actions"
+import { createTarifaAction, deleteTarifaAction, updateTarifaAction } from "@/components/tarifas/tarifa-actions"
 import { UNIDADES_SUGERIDAS } from "@/lib/admin-options"
 import { validateTarifa } from "@/lib/admin-validation"
 import type { CreateTarifaDto, Tarifa, TarifaEstado, UpdateTarifaDto } from "@/lib/api/types"
@@ -13,11 +13,11 @@ const ESTADO_LABEL: Record<TarifaEstado, string> = {
   FUTURA: "Futura",
 }
 
-const IMPACT_WARNING = "Este cambio puede afectar cálculos existentes (facturación, ROI) y los esquemas tarifarios de parques y socios que usan esta tarifa."
+const IMPACT_WARNING = "Este cambio puede afectar cálculos existentes (facturación, ROI) y los esquemas tarifarios del parque y de sus socios que usan esta tarifa."
 
 const formatValor = (n: number) => n.toLocaleString("es-AR", { maximumFractionDigits: 6 })
 
-export const tarifaConfig: EntityConfig<Tarifa, CreateTarifaDto, UpdateTarifaDto> = {
+export const tarifaConfig = (parqueId: string): EntityConfig<Tarifa, CreateTarifaDto, UpdateTarifaDto> => ({
   title: "Tarifas",
   entityLabel: "Tarifa",
   createLabel: "Nueva Tarifa",
@@ -83,5 +83,9 @@ export const tarifaConfig: EntityConfig<Tarifa, CreateTarifaDto, UpdateTarifaDto
   canMutate: (t) => t.estado !== "HISTORICA",
   deleteWarning: IMPACT_WARNING,
   editWarning: IMPACT_WARNING,
-  actions: { create: createTarifaAction, update: updateTarifaAction, remove: deleteTarifaAction },
-}
+  actions: {
+    create: (dto) => createTarifaAction(parqueId, dto),
+    update: (id, dto) => updateTarifaAction(parqueId, id, dto),
+    remove: (id) => deleteTarifaAction(parqueId, id),
+  },
+})

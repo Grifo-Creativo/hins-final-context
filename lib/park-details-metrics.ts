@@ -2,44 +2,52 @@ import type { Parque } from "@/lib/api/types"
 import type { ParkDetailsMetric } from "@/components/ui/park-details-card"
 import { formatNumeroEsAr } from "@/lib/numero-es-ar"
 import { MESES, desdeInicioOperaciones } from "@/lib/parque-edicion"
-import { formatNullable } from "@/lib/utils"
 
-function formatFechaPuestaEnMarcha(iso: string): string {
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return iso
-  return date.toLocaleDateString("es-AR", { month: "long", year: "numeric" })
+function textoInicioOperaciones(parque: Parque): string {
+  const inicio = parque.inicioOperaciones ?? parque.fechaPuestaEnMarcha.slice(0, 7)
+  const { mes, anio } = desdeInicioOperaciones(inicio)
+  return mes >= 1 && mes <= 12 && Number.isFinite(anio) ? `${MESES[mes - 1]} ${anio}` : "—"
 }
 
-/**
- * Métricas reales del Parque para ParkDetailsCard. "Potencia Acople" y
- * "Equipamiento" del mock original eran a nivel Dispositivo, sin equivalente
- * en Parque — se reemplazan por Dirección y Contacto (también reales).
- */
+function textoKwp(valor: number | null | undefined): string {
+  return valor == null ? "—" : `${formatNumeroEsAr(valor)} kWp`
+}
+
+/** Fabricante y modelo (o el que exista). El texto libre `equipamiento` ya no se muestra. */
+function textoEquipamiento(parque: Parque): string {
+  const { fabricante, modelo } = parque.equipamientoDetalle ?? {}
+  return [fabricante, modelo].map((v) => v?.trim()).filter(Boolean).join(" ") || "—"
+}
+
+/** Los cuatro datos de la tarjeta del parque según el diseño (spec 019). */
 export function parqueToDetailsMetrics(
   parque: Parque
 ): readonly [ParkDetailsMetric, ParkDetailsMetric, ParkDetailsMetric, ParkDetailsMetric] {
   return [
-    { label: "Capacidad Instalada", value: `${parque.potenciaTotalKwp} kWp` },
-    { label: "Fecha de Inicio", value: formatFechaPuestaEnMarcha(parque.fechaPuestaEnMarcha) },
-    { label: "Dirección", value: formatNullable(parque.direccion) },
-    { label: "Contacto", value: formatNullable(parque.contactoNombre) },
+    { label: "Capacidad Instalada", value: textoKwp(parque.potenciaTotalKwp) },
+    { label: "Potencia Acople", value: textoKwp(parque.potenciaAcopleKw) },
+    { label: "Equipamiento", value: textoEquipamiento(parque) },
+    { label: "Inicio de operaciones", value: textoInicioOperaciones(parque) },
   ] as const
 }
 
-/**
- * Datos del modal "Detalle" del parque (spec 018). El tipo (GDD/GDCV) va como badge en el título;
- * lo que no está cargado se muestra como «—».
- */
+/** Los diez datos técnicos del modal "Equipamiento" (spec 019); lo no cargado es «—». */
 export function parqueToDetalleItems(parque: Parque): { label: string; value: string }[] {
-  const inicio = parque.inicioOperaciones ?? parque.fechaPuestaEnMarcha.slice(0, 7)
-  const { mes, anio } = desdeInicioOperaciones(inicio)
-  const inicioTexto = mes >= 1 && mes <= 12 && Number.isFinite(anio) ? `${MESES[mes - 1]} ${anio}` : "—"
-  const acople = parque.potenciaAcopleKw
+  const d = parque.equipamientoDetalle ?? {}
+  const texto = (valor?: string | null) => valor?.trim() || "—"
+  const numero = (valor: number | null | undefined, unidad: string) =>
+    valor == null ? "—" : `${formatNumeroEsAr(valor)} ${unidad}`
   return [
-    { label: "Inicio de operaciones", value: inicioTexto },
-    { label: "Capacidad instalada", value: `${formatNumeroEsAr(parque.potenciaTotalKwp)} kWp` },
-    { label: "Potencia de acople", value: acople == null ? "—" : `${formatNumeroEsAr(acople)} kWp` },
-    { label: "Equipamiento", value: formatNullable(parque.equipamiento) },
-    { label: "N° de medidor", value: formatNullable(parque.numeroMedidor) },
+    { label: "Fabricante", value: texto(d.fabricante) },
+    { label: "Modelo", value: texto(d.modelo) },
+    { label: "Potencia nominal", value: numero(d.potenciaNominalWp, "Wp") },
+    { label: "Cantidad de módulos", value: numero(d.cantidadModulos, "u.") },
+    { label: "Tecnología celda", value: texto(d.tecnologiaCelda) },
+    { label: "Inversores", value: texto(d.inversores) },
+    { label: "Estructura de montaje", value: texto(d.estructuraMontaje) },
+    { label: "Sistema DC", value: numero(d.sistemaDcV, "V") },
+    // Dos decimales fijos ("1,20"): formatNumeroEsAr recorta los ceros.
+    { label: "Ratio DC/AC", value: d.ratioDcAc == null ? "—" : d.ratioDcAc.toFixed(2).replace(".", ",") },
+    { label: "Garantía de potencia", value: texto(d.garantiaPotencia) },
   ]
 }

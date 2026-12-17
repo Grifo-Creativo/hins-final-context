@@ -48,6 +48,8 @@ Un usuario con permiso de edición ve el detalle de un parque. Sobre la esquina 
 
 ### User Story 2 - Ver el detalle del parque y pasar a editarlo (Priority: P1)
 
+> **Reemplazado por la spec 019** (botón, modal de detalle y datos de la tarjeta): ver `specs/019-parque-equipamiento-diseno/spec.md`.
+
 Debajo de los datos de la tarjeta del parque hay un botón "Detalle". Al pulsarlo se abre un modal con los datos del parque (nombre, tipo, inicio de operaciones, capacidad instalada, potencia de acople, equipamiento y N° de medidor) y dos botones: "Cerrar" y "Editar". Editar cierra el modal y abre el panel lateral "Editar datos del parque" ya existente, precargado.
 
 **Why this priority**: Da acceso a todos los datos del parque desde la tarjeta y une la consulta con la edición en un solo paso.
@@ -115,8 +117,8 @@ Al crear un proyecto, el modal "Nuevo Proyecto" muestra, además de los campos q
 
 **Modal de detalle**
 
-- **FR-009**: Debajo de las métricas de la tarjeta del parque DEBE haber un botón "Detalle" en las vistas de performance GDD y GDCV, visible para todos los usuarios que ven la tarjeta. En la vista del socio, el botón existente "Detalle de equipamiento" solo cambia su texto a "Detalle" y conserva su modal actual (sin "Editar"); FR-010 a FR-013 no le aplican.
-- **FR-010**: En GDD y GDCV, el botón "Detalle" DEBE abrir un modal titulado con el nombre del parque que muestre: tipo (GDD/GDCV), inicio de operaciones (mes y año), capacidad instalada (kWp), potencia de acople (kWp), equipamiento, N° de medidor. Los datos sin valor se muestran como "—".
+- **FR-009** *(reemplazado por la spec 019)*: Debajo de las métricas de la tarjeta del parque DEBE haber un botón "Detalle" en las vistas de performance GDD y GDCV, visible para todos los usuarios que ven la tarjeta. En la vista del socio, el botón existente "Detalle de equipamiento" solo cambia su texto a "Detalle" y conserva su modal actual (sin "Editar"); FR-010 a FR-013 no le aplican.
+- **FR-010** *(reemplazado por la spec 019)*: En GDD y GDCV, el botón "Detalle" DEBE abrir un modal titulado con el nombre del parque que muestre: tipo (GDD/GDCV), inicio de operaciones (mes y año), capacidad instalada (kWp), potencia de acople (kWp), equipamiento, N° de medidor. Los datos sin valor se muestran como "—".
 - **FR-011**: El modal de detalle DEBE tener al pie "Cerrar" y, solo para usuarios con permiso de edición, "Editar".
 - **FR-012**: "Editar" DEBE cerrar el modal de detalle y abrir el panel lateral "Editar datos del parque" existente, con el mismo contenido y comportamiento que al abrirlo desde el menú "⋯".
 - **FR-013**: Tras guardar cambios en el panel, el modal de detalle y la tarjeta DEBEN mostrar los datos actualizados.

@@ -15,13 +15,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import type { Parque } from "@/lib/api/types"
+import type { Parque, ModeloNegocio } from "@/lib/api/types"
 
 type Panel = "parque" | "roi" | null
 
 interface ParqueAccionesMenuProps {
   parque: Parque
-  modelo: "GDD" | "GDCV"
+  modelo: ModeloNegocio
   /** Datos obligatorios del ROI sin cargar: si hay, se muestra un modal que lleva a "Editar ROI". */
   faltantesRoi?: string[]
 }

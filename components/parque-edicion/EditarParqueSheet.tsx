@@ -14,8 +14,9 @@ import { Sheet, SheetContent } from "@/components/ui/sheet"
 import { SheetOpsHeader, SheetOpsScroll } from "@/components/ui/sheet-ops"
 import { Separator } from "@/components/ui/separator"
 import { subirFotoParque } from "@/lib/foto-parque"
-import type { Parque } from "@/lib/api/types"
+import type { Parque, ModeloNegocio } from "@/lib/api/types"
 import {
+  CAMPOS_EQUIPAMIENTO,
   MESES,
   SELECT_NATIVO_CLASS,
   aniosDisponibles,
@@ -29,7 +30,7 @@ import { cn } from "@/lib/utils"
 
 interface EditarParqueSheetProps {
   parque: Parque
-  modelo: "GDD" | "GDCV"
+  modelo: ModeloNegocio
   open: boolean
   onOpenChange: (open: boolean) => void
   onGuardado: (mensaje: string) => void
@@ -191,15 +192,34 @@ function EditarParqueForm({ parque, modelo, onOpenChange, onGuardado }: EditarPa
           </CampoFormulario>
         </div>
 
-        <CampoFormulario id="parque-equipamiento" label="Equipamiento" error={mostrar("equipamiento")}>
-          <Input
-            id="parque-equipamiento"
-            value={form.equipamiento}
-            onChange={(e) => set("equipamiento", e.target.value)}
-            aria-invalid={mostrar("equipamiento") ? true : undefined}
-            aria-describedby={mostrar("equipamiento") ? "parque-equipamiento-error" : undefined}
-          />
-        </CampoFormulario>
+        <fieldset className="flex flex-col gap-3">
+          <legend className="mb-3 text-sm font-medium">Equipamiento</legend>
+          {CAMPOS_EQUIPAMIENTO.map((config) => {
+            const id = `parque-${config.campo}`
+            const error = mostrar(config.campo)
+            return (
+              <CampoFormulario key={config.campo} id={id} label={config.label} error={error}>
+                {"numerico" in config ? (
+                  <InputConUnidad
+                    id={id}
+                    value={form[config.campo]}
+                    onChange={(v) => set(config.campo, v)}
+                    sufijo={"sufijo" in config ? config.sufijo : undefined}
+                    error={error}
+                  />
+                ) : (
+                  <Input
+                    id={id}
+                    value={form[config.campo]}
+                    onChange={(e) => set(config.campo, e.target.value)}
+                    aria-invalid={error ? true : undefined}
+                    aria-describedby={error ? `${id}-error` : undefined}
+                  />
+                )}
+              </CampoFormulario>
+            )
+          })}
+        </fieldset>
 
         <CampoFormulario id="parque-medidor" label="N° de Medidor">
           <Input

@@ -353,7 +353,7 @@
     },
     "/parques/{id}": {
       "patch": {
-        "description": "Solo cambian los campos enviados. `null` borra los campos opcionales.",
+        "description": "Solo cambian los campos enviados. `null` borra los campos opcionales. `equipamientoDetalle`: un objeto reemplaza el detalle completo (un campo ausente o null queda vacío), null lo borra y omitir la clave no lo cambia.",
         "operationId": "ParquesController_update",
         "parameters": [
           {
@@ -1947,6 +1947,150 @@
         ]
       }
     },
+    "/parques/{parqueId}/recalculos-ingresos": {
+      "get": {
+        "operationId": "RecalculosController_findAll",
+        "parameters": [
+          {
+            "name": "parqueId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Número de página (desde 1)",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Cantidad de registros por página",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedRecalculosResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Sin permisos (HINS_ADMIN)"
+          },
+          "404": {
+            "description": "Parque inexistente"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Recálculos de ingresos originados por cambios de esquemas",
+        "tags": [
+          "ingresos"
+        ]
+      }
+    },
+    "/parques/{parqueId}/recalculos-ingresos/{id}/cambios": {
+      "get": {
+        "operationId": "RecalculosController_findCambios",
+        "parameters": [
+          {
+            "name": "parqueId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Número de página (desde 1)",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Cantidad de registros por página",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedCambiosRecalculoResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Sin permisos (HINS_ADMIN)"
+          },
+          "404": {
+            "description": "Recálculo no encontrado"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Ingresos modificados, quitados o generados por un recálculo",
+        "tags": [
+          "ingresos"
+        ]
+      }
+    },
     "/parques/{parqueId}/esquemas-tarifarios": {
       "post": {
         "operationId": "ParqueEsquemasController_create",
@@ -1994,7 +2138,7 @@
             "description": "Parque o tarifa inexistente"
           },
           "409": {
-            "description": "Vigente desde igual o anterior al último esquema"
+            "description": "Ya existe un esquema con ese vigente desde"
           }
         },
         "security": [
@@ -2129,7 +2273,7 @@
             "description": "Parque, socio (o socio de otro parque) o tarifa inexistente"
           },
           "409": {
-            "description": "Vigente desde igual o anterior al último esquema del socio"
+            "description": "Ya existe un esquema con ese vigente desde"
           }
         },
         "security": [
@@ -2262,6 +2406,7 @@
         ]
       },
       "patch": {
+        "description": "Admite cualquier esquema, incluidos los históricos y los que tienen ingresos. Los ingresos afectados se recalculan en segundo plano.",
         "operationId": "EsquemasController_update",
         "parameters": [
           {
@@ -2307,7 +2452,7 @@
             "description": "Esquema o tarifa inexistente"
           },
           "409": {
-            "description": "Esquema histórico o fecha fuera de orden"
+            "description": "Fecha repetida o fuera de los esquemas vecinos"
           }
         },
         "security": [
@@ -2315,7 +2460,7 @@
             "access-token": []
           }
         ],
-        "summary": "Modificar un esquema tarifario vigente o futuro",
+        "summary": "Modificar un esquema tarifario",
         "tags": [
           "esquemas-tarifarios"
         ]
@@ -2344,9 +2489,6 @@
           },
           "404": {
             "description": "Esquema no encontrado"
-          },
-          "409": {
-            "description": "Esquema histórico"
           }
         },
         "security": [
@@ -2354,7 +2496,7 @@
             "access-token": []
           }
         ],
-        "summary": "Eliminar un esquema tarifario vigente o futuro",
+        "summary": "Eliminar un esquema tarifario",
         "tags": [
           "esquemas-tarifarios"
         ]
@@ -2640,10 +2782,77 @@
         ]
       }
     },
-    "/tarifas": {
+    "/parques/{parqueId}/bandas-horarias": {
+      "get": {
+        "operationId": "BandasHorariasController_find",
+        "parameters": [
+          {
+            "name": "parqueId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fecha",
+            "required": false,
+            "in": "query",
+            "description": "Fecha de consulta (YYYY-MM-DD). Por defecto, hoy",
+            "schema": {
+              "example": "2026-10-29",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BandasHorariasResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Fecha inválida"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Sin permisos (requiere HINS_ADMIN o AGC)"
+          },
+          "404": {
+            "description": "Parque inexistente"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Bandas horarias de un parque para una fecha, tenga o no esquema tarifario",
+        "tags": [
+          "esquemas-tarifarios"
+        ]
+      }
+    },
+    "/parques/{parqueId}/tarifas": {
       "post": {
         "operationId": "TarifasController_create",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "parqueId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -2674,6 +2883,9 @@
           "403": {
             "description": "Sin permisos (requiere HINS_ADMIN)"
           },
+          "404": {
+            "description": "Parque inexistente"
+          },
           "409": {
             "description": "Versión duplicada o vigente desde no posterior a la última versión"
           }
@@ -2691,6 +2903,14 @@
       "get": {
         "operationId": "TarifasController_findAll",
         "parameters": [
+          {
+            "name": "parqueId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "page",
             "required": false,
@@ -2740,6 +2960,9 @@
           },
           "403": {
             "description": "Sin permisos (requiere HINS_ADMIN o AGC)"
+          },
+          "404": {
+            "description": "Parque inexistente"
           }
         },
         "security": [
@@ -2753,10 +2976,18 @@
         ]
       }
     },
-    "/tarifas/vigente": {
+    "/parques/{parqueId}/tarifas/vigente": {
       "get": {
         "operationId": "TarifasController_findVigente",
         "parameters": [
+          {
+            "name": "parqueId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "nombre",
             "required": true,
@@ -2797,7 +3028,7 @@
             "description": "Sin permisos (requiere HINS_ADMIN o AGC)"
           },
           "404": {
-            "description": "Tarifa inexistente o sin versión vigente a esa fecha"
+            "description": "Parque o tarifa inexistente, o sin versión vigente a esa fecha"
           }
         },
         "security": [
@@ -2811,10 +3042,18 @@
         ]
       }
     },
-    "/tarifas/{id}": {
+    "/parques/{parqueId}/tarifas/{id}": {
       "get": {
         "operationId": "TarifasController_findOne",
         "parameters": [
+          {
+            "name": "parqueId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "id",
             "required": true,
@@ -2858,6 +3097,14 @@
       "patch": {
         "operationId": "TarifasController_update",
         "parameters": [
+          {
+            "name": "parqueId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "id",
             "required": true,
@@ -2917,6 +3164,14 @@
       "delete": {
         "operationId": "TarifasController_remove",
         "parameters": [
+          {
+            "name": "parqueId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "id",
             "required": true,
@@ -5359,6 +5614,74 @@
           "potenciaTotalKwp"
         ]
       },
+      "EquipamientoDetalleDto": {
+        "type": "object",
+        "properties": {
+          "fabricante": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200,
+            "example": "Canadian Solar"
+          },
+          "modelo": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200,
+            "example": "HiKu7 CS7N-655MB-AG"
+          },
+          "potenciaNominalWp": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "example": 655
+          },
+          "cantidadModulos": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 1,
+            "example": 1496
+          },
+          "tecnologiaCelda": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200,
+            "example": "Mono PERC bifacial"
+          },
+          "inversores": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200,
+            "example": "Huawei SUN2000-100KTL × 10"
+          },
+          "estructuraMontaje": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200,
+            "example": "Fixed-tilt, aluminio anodizado"
+          },
+          "sistemaDcV": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "example": 1500
+          },
+          "ratioDcAc": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "example": 1.2
+          },
+          "garantiaPotencia": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200,
+            "example": "30 años (80%)"
+          }
+        }
+      },
       "ParqueResponseDto": {
         "type": "object",
         "properties": {
@@ -5397,6 +5720,16 @@
             "type": "string",
             "nullable": true,
             "description": "Equipamiento (texto libre, hasta 2000 caracteres)"
+          },
+          "equipamientoDetalle": {
+            "nullable": true,
+            "description": "La clave está siempre: null sin datos. Con datos vienen los diez campos (null en los vacíos), aunque el esquema los marque opcionales.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EquipamientoDetalleDto"
+              }
+            ]
           },
           "numeroMedidor": {
             "type": "string",
@@ -5462,7 +5795,8 @@
           "id",
           "potenciaTotalKwp",
           "fechaPuestaEnMarcha",
-          "inicioOperaciones"
+          "inicioOperaciones",
+          "equipamientoDetalle"
         ]
       },
       "UpdateParqueDto": {
@@ -5490,6 +5824,16 @@
             "type": "string",
             "nullable": true,
             "description": "Equipamiento, hasta 2000 caracteres. Opcional. Enviar null para borrar el valor; omitirlo lo deja igual."
+          },
+          "equipamientoDetalle": {
+            "nullable": true,
+            "description": "Ficha técnica del equipamiento. Un objeto reemplaza el detalle completo (un campo ausente o null queda vacío); null lo borra; omitirlo lo deja igual.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EquipamientoDetalleDto"
+              }
+            ]
           },
           "montoInvertidoUsd": {
             "type": "number",
@@ -6516,12 +6860,17 @@
             "format": "date-time",
             "nullable": true,
             "example": "2026-05-01T06:00:00Z"
+          },
+          "recalculoPendiente": {
+            "type": "boolean",
+            "description": "Hay cambios de esquemas del parque cuyo recálculo de ingresos no terminó"
           }
         },
         "required": [
           "registrosConEnergia",
           "registrosSinIngreso",
-          "ultimoIngresoCalculadoEn"
+          "ultimoIngresoCalculadoEn",
+          "recalculoPendiente"
         ]
       },
       "ResumenIngresosResponseDto": {
@@ -6918,13 +7267,18 @@
           },
           "total": {
             "$ref": "#/components/schemas/TotalPorSocioDto"
+          },
+          "recalculoPendiente": {
+            "type": "boolean",
+            "description": "Hay cambios de esquemas del parque cuyo recálculo de ingresos no terminó"
           }
         },
         "required": [
           "desde",
           "hasta",
           "items",
-          "total"
+          "total",
+          "recalculoPendiente"
         ]
       },
       "IngresoResponseDto": {
@@ -7063,6 +7417,173 @@
           "omitidos"
         ]
       },
+      "RecalculoResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Id del cambio de esquema que lo originó"
+          },
+          "esquemaId": {
+            "type": "string"
+          },
+          "socioId": {
+            "type": "string",
+            "nullable": true
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "ALTA",
+              "MODIFICACION",
+              "BAJA"
+            ]
+          },
+          "afectaDesde": {
+            "type": "string",
+            "example": "2026-10-01"
+          },
+          "afectaHasta": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-11-01",
+            "description": "Exclusivo; null si no tiene fin"
+          },
+          "usuarioId": {
+            "type": "string"
+          },
+          "creadoEn": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "PENDIENTE",
+              "EN_CURSO",
+              "COMPLETADO",
+              "FALLIDO"
+            ]
+          },
+          "actualizados": {
+            "type": "number"
+          },
+          "eliminados": {
+            "type": "number"
+          },
+          "generados": {
+            "type": "number"
+          },
+          "finalizadoEn": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "error": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "esquemaId",
+          "socioId",
+          "tipo",
+          "afectaDesde",
+          "afectaHasta",
+          "usuarioId",
+          "creadoEn",
+          "estado",
+          "actualizados",
+          "eliminados",
+          "generados",
+          "finalizadoEn",
+          "error"
+        ]
+      },
+      "PaginatedRecalculosResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecalculoResponseDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "limit": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "limit"
+        ]
+      },
+      "CambioRecalculoResponseDto": {
+        "type": "object",
+        "properties": {
+          "ingresoId": {
+            "type": "string"
+          },
+          "valorAnterior": {
+            "type": "number",
+            "nullable": true
+          },
+          "valorNuevo": {
+            "type": "number",
+            "nullable": true
+          },
+          "montoAnterior": {
+            "type": "string",
+            "nullable": true
+          },
+          "montoNuevo": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "ingresoId",
+          "valorAnterior",
+          "valorNuevo",
+          "montoAnterior",
+          "montoNuevo"
+        ]
+      },
+      "PaginatedCambiosRecalculoResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CambioRecalculoResponseDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "limit": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "limit"
+        ]
+      },
       "FranjaDto": {
         "type": "object",
         "properties": {
@@ -7114,7 +7635,7 @@
         "properties": {
           "vigenteDesde": {
             "type": "string",
-            "description": "Fecha desde la que rige el esquema (YYYY-MM-DD). Debe ser posterior al último esquema del destino",
+            "description": "Fecha desde la que rige el esquema (YYYY-MM-DD). Cualquier fecha, pasada o futura, no usada por otro esquema del destino",
             "example": "2026-01-01"
           },
           "franjas": {
@@ -7267,7 +7788,7 @@
         "properties": {
           "vigenteDesde": {
             "type": "string",
-            "description": "Nueva fecha de vigencia (YYYY-MM-DD). Solo en esquemas futuros; debe ser posterior a hoy y quedar entre los esquemas vecinos"
+            "description": "Nueva fecha de vigencia (YYYY-MM-DD). Debe quedar entre los esquemas vecinos"
           },
           "franjas": {
             "description": "Las tres franjas; reemplazan por completo a las actuales",
@@ -7442,6 +7963,66 @@
           "franjas"
         ]
       },
+      "BandaHorariaDto": {
+        "type": "object",
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "RESTO",
+              "PICO",
+              "VALLE"
+            ]
+          },
+          "horaInicio": {
+            "type": "string",
+            "example": "18:00"
+          },
+          "horaFin": {
+            "type": "string",
+            "example": "23:00"
+          }
+        },
+        "required": [
+          "tipo",
+          "horaInicio",
+          "horaFin"
+        ]
+      },
+      "BandasHorariasResponseDto": {
+        "type": "object",
+        "properties": {
+          "fecha": {
+            "type": "string",
+            "example": "2026-10-29"
+          },
+          "origen": {
+            "type": "string",
+            "enum": [
+              "ESQUEMA",
+              "HABITUAL"
+            ],
+            "description": "ESQUEMA: horarios del esquema vigente del parque. HABITUAL: el parque no tiene esquema vigente y se informan los horarios por defecto"
+          },
+          "esquemaId": {
+            "type": "string",
+            "nullable": true
+          },
+          "bandas": {
+            "description": "Siempre tres, en orden Resto, Pico, Valle. Una banda puede cruzar la medianoche",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BandaHorariaDto"
+            }
+          }
+        },
+        "required": [
+          "fecha",
+          "origen",
+          "esquemaId",
+          "bandas"
+        ]
+      },
       "CreateTarifaDto": {
         "type": "object",
         "properties": {
@@ -7485,6 +8066,9 @@
           "id": {
             "type": "string"
           },
+          "parqueId": {
+            "type": "string"
+          },
           "nombre": {
             "type": "string"
           },
@@ -7517,6 +8101,7 @@
         },
         "required": [
           "id",
+          "parqueId",
           "nombre",
           "valorEnergia",
           "valorInyeccion",

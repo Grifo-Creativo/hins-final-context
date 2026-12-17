@@ -5,7 +5,7 @@ import { SelectField } from "@/components/admin/SelectField"
 import { TextField } from "@/components/admin/FormField"
 import { TIPOS_FRANJA } from "@/lib/admin-options"
 import type { TipoFranja } from "@/lib/api/types"
-import type { FranjaFormValues } from "@/lib/esquema-franjas"
+import { UNIDAD_FRANJA, type FranjaFormValues } from "@/lib/esquema-franjas"
 
 interface FranjaFieldsProps {
   tipo: TipoFranja
@@ -41,28 +41,29 @@ export function FranjaFields({ tipo, values, tarifas, onChange }: FranjaFieldsPr
       </div>
       <div className="grid grid-cols-3 gap-3">
         <TextField
-          label="Energía propia"
+          label="Energía"
           type="number"
           step="any"
           min="0"
-          placeholder="Catálogo"
+          placeholder="Según tarifa"
           value={values.valorEnergia}
           onChange={(e) => onChange("valorEnergia", e.target.value)}
         />
         <TextField
-          label="Inyección propia"
+          label="Inyección"
           type="number"
           step="any"
           min="0"
-          placeholder="Catálogo"
+          placeholder="Según tarifa"
           value={values.valorInyeccion}
           onChange={(e) => onChange("valorInyeccion", e.target.value)}
         />
-        <TextField
-          label="Unidad propia"
-          placeholder="Catálogo"
+        <SelectField
+          label="Unidad"
+          placeholder="Según tarifa"
+          options={[{ value: UNIDAD_FRANJA, label: UNIDAD_FRANJA }]}
           value={values.unidad}
-          onChange={(e) => onChange("unidad", e.target.value)}
+          onValueChange={(v) => onChange("unidad", v)}
         />
       </div>
     </fieldset>

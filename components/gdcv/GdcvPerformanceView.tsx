@@ -24,6 +24,7 @@ import { buildSociosTotals, mapSocioToRow } from "@/lib/socio-presentation"
 import { formatPeriodoLabel } from "@/lib/format-periodo"
 import { BloqueConError } from "@/components/ingresos/BloqueConError"
 import { IngresosIncompletosAlert } from "@/components/ingresos/IngresosIncompletosAlert"
+import { RecalculoPendienteAlert } from "@/components/ingresos/RecalculoPendienteAlert"
 import { UltimaActualizacion } from "@/components/ingresos/UltimaActualizacion"
 import type { BloqueIngresos } from "@/lib/ingresos-bloque"
 import {
@@ -64,6 +65,7 @@ type DailyEnergiaResult =
   | { key: string; status: "error" }
 
 interface GdcvPerformanceViewProps {
+  modelo: "GDC" | "GDCV"
   /** Parque real — la tarjeta (ParqueTarjeta) se alimenta de acá. */
   parque: Parque
   /** Spec 018: HINS Admin y AGC pueden cambiar la foto y editar el parque desde la tarjeta. */
@@ -113,6 +115,7 @@ interface GdcvPerformanceViewProps {
 }
 
 export function GdcvPerformanceView({
+  modelo,
   parque,
   puedeEditar,
   registrosEnergia,
@@ -264,11 +267,12 @@ export function GdcvPerformanceView({
     <div className="flex flex-1 flex-col gap-4 sm:gap-6">
       {ingresosKpis.status === "error" && <BloqueConError titulo="los ingresos por inyección" />}
       <IngresosIncompletosAlert cobertura={ingresosCobertura} />
+      <RecalculoPendienteAlert cobertura={ingresosCobertura} />
       <UltimaActualizacion ultimoIngresoCalculadoEn={ingresosCobertura?.ultimoIngresoCalculadoEn} />
       <div className={GDD_PERFORMANCE_TOP_ROW_GRID}>
         <ParqueTarjeta
           parque={parque}
-          modelo="GDCV"
+          modelo={modelo}
           puedeEditar={puedeEditar}
           imageFallbackSrc={gdcvParkDetails.imageSrc}
           imageAlt={gdcvParkDetails.imageAlt}

@@ -19,6 +19,7 @@ import { energiaComparativaChartConfig } from "@/data/chart-config"
 import { gddParkDetails } from "@/data/gdd-performance-mock"
 import { BloqueConError } from "@/components/ingresos/BloqueConError"
 import { IngresosIncompletosAlert } from "@/components/ingresos/IngresosIncompletosAlert"
+import { RecalculoPendienteAlert } from "@/components/ingresos/RecalculoPendienteAlert"
 import { UltimaActualizacion } from "@/components/ingresos/UltimaActualizacion"
 import type { BloqueIngresos } from "@/lib/ingresos-bloque"
 import {
@@ -214,6 +215,7 @@ export function ParkPerformanceView({
     <div className="flex flex-1 flex-col gap-4 sm:gap-6">
       {ingresosKpis.status === "error" && <BloqueConError titulo="los ingresos por inyección" />}
       <IngresosIncompletosAlert cobertura={cobertura} />
+      <RecalculoPendienteAlert cobertura={cobertura} />
       <UltimaActualizacion ultimoIngresoCalculadoEn={cobertura?.ultimoIngresoCalculadoEn} />
       <div className={GDD_PERFORMANCE_TOP_ROW_GRID}>
         <ParqueTarjeta

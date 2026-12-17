@@ -1,6 +1,8 @@
 // components/ui/park-equipment-dialog.tsx
 "use client"
 
+import { PencilIcon } from "lucide-react"
+
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -17,6 +19,8 @@ interface ParkEquipmentDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   detail: ParkEquipmentDetail
+  /** Solo con permiso de edición: cierra el detalle y abre el panel de edición. */
+  onEditar?: () => void
 }
 
 /** Detalle técnico del equipamiento — dialog modal, no compite con el dashboard. */
@@ -24,6 +28,7 @@ export function ParkEquipmentDialog({
   open,
   onOpenChange,
   detail,
+  onEditar,
 }: ParkEquipmentDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -39,6 +44,7 @@ export function ParkEquipmentDialog({
               key={metric.label}
               label={metric.label}
               value={metric.value}
+              valueClassName="break-words"
             />
           ))}
         </div>
@@ -48,6 +54,12 @@ export function ParkEquipmentDialog({
               Cerrar
             </Button>
           </DialogClose>
+          {onEditar && (
+            <Button type="button" onClick={onEditar}>
+              <PencilIcon aria-hidden />
+              Editar
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

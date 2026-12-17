@@ -15,7 +15,7 @@ import type { GuardarRoiPayload, GuardarRoiResult, Parque, UpdateParqueDto } fro
 import { runCrudAction, type ActionResult } from "@/lib/crud-action"
 
 /** Pantallas que muestran datos del parque (spec 016, FR-017). */
-const RUTAS_PARQUE = ["/gdd/performance", "/gdd/roi", "/gdcv/performance", "/gdcv/roi"]
+const RUTAS_PARQUE = ["/gdd/performance", "/gdd/roi", "/gdc/performance", "/gdc/roi", "/gdcv/performance", "/gdcv/roi"]
 
 const MENSAJE_SIN_PERMISOS = "No tenés permisos para modificar este parque"
 
