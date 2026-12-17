@@ -1,5 +1,5 @@
 // lib/esquema-franjas.ts — lógica pura del editor de esquemas tarifarios (specs/014)
-import type { BandaHoraria, Esquema, Franja, FranjaDto, FranjaEfectiva, TipoFranja, UpdateEsquemaDto, CreateEsquemaDto } from "@/lib/api/types"
+import type { BandaHoraria, Esquema, Franja, FranjaDto, FranjaEfectiva, TipoFranja, UpdateEsquemaDto, CreateEsquemaDto, Tarifa } from "@/lib/api/types"
 
 export const TIPOS: readonly TipoFranja[] = ["RESTO", "PICO", "VALLE"]
 
@@ -72,6 +72,60 @@ export function franjasToForm(franjas: readonly (Franja | FranjaEfectiva)[]): Re
     }
   }
   return result
+}
+
+export type CampoValor = "valorEnergia" | "valorInyeccion" | "unidad"
+
+/** Campos editados a mano por franja; que exista la entrada indica que la franja copia del catálogo. */
+export type FranjasCopiadas = Partial<Record<TipoFranja, Set<CampoValor>>>
+
+export function nombresTarifa(tarifas: readonly Tarifa[]): string[] {
+  return [...new Set(tarifas.map((t) => t.nombre))].sort((a, b) => a.localeCompare(b, "es"))
+}
+
+/** Versión de la tarifa que rige en `fecha`: la de mayor `vigenteDesde` que no la supera. */
+export function tarifaVigente(tarifas: readonly Tarifa[], nombre: string, fecha: string): Tarifa | undefined {
+  let vigente: Tarifa | undefined
+  for (const t of tarifas) {
+    // El backend puede enviar la fecha con hora: se compara solo el día.
+    if (t.nombre !== nombre || t.vigenteDesde.slice(0, 10) > fecha) continue
+    if (!vigente || t.vigenteDesde.slice(0, 10) > vigente.vigenteDesde.slice(0, 10)) vigente = t
+  }
+  return vigente
+}
+
+/** Copia en la franja los valores de su tarifa, salvo los campos editados. */
+export function copiarTarifa(
+  franja: FranjaFormValues,
+  tarifas: readonly Tarifa[],
+  fecha: string,
+  editados: ReadonlySet<CampoValor>
+): FranjaFormValues {
+  const t = tarifaVigente(tarifas, franja.tarifaNombre, fecha)
+  return {
+    ...franja,
+    valorEnergia: editados.has("valorEnergia") ? franja.valorEnergia : own(t?.valorEnergia),
+    valorInyeccion: editados.has("valorInyeccion") ? franja.valorInyeccion : own(t?.valorInyeccion),
+    unidad: editados.has("unidad") ? franja.unidad : unidadPermitida(own(t?.unidad)),
+  }
+}
+
+/** Franjas efectivas como punto de partida: valores del catálogo y encima los propios. */
+export function franjasDesdeEfectiva(
+  precarga: readonly FranjaEfectiva[],
+  tarifas: readonly Tarifa[],
+  fecha: string
+): { franjas: Record<TipoFranja, FranjaFormValues>; editados: FranjasCopiadas } {
+  const franjas = franjasToForm(precarga)
+  const editados: FranjasCopiadas = {}
+  for (const { tipo } of precarga) {
+    const propios = new Set<CampoValor>(
+      (["valorEnergia", "valorInyeccion", "unidad"] as const).filter((campo) => franjas[tipo][campo] !== "")
+    )
+    editados[tipo] = propios
+    franjas[tipo] = copiarTarifa(franjas[tipo], tarifas, fecha, propios)
+  }
+  return { franjas, editados }
 }
 
 /** Copia las franjas escribiendo solo los horarios de cada tipo. */

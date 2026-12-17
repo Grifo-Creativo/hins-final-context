@@ -1,18 +1,18 @@
 import { apiFetch } from "@/lib/api/client"
-import { buildQuery, type PaginatedResponse } from "@/lib/api/paginated"
+import { buildQuery, toNumber, type PaginatedResponse } from "@/lib/api/paginated"
 import type { Tarifa } from "@/lib/api/types"
 
 const PAGE_LIMIT = 100
 const MAX_PAGES = 20
 
-/** Nombres únicos de las tarifas del parque, para el selector de franja. */
-export async function listNombresTarifa(parqueId: string): Promise<string[]> {
-  const nombres = new Set<string>()
+/** Todas las versiones de las tarifas del parque: nombres del selector y valores a copiar. */
+export async function listTarifasCatalogo(parqueId: string): Promise<Tarifa[]> {
+  const tarifas: Tarifa[] = []
   for (let page = 1; page <= MAX_PAGES; page++) {
     const result = await apiFetch<PaginatedResponse<Tarifa>>(`/parques/${parqueId}/tarifas${buildQuery({ page, limit: PAGE_LIMIT })}`)
     if (!result) break
-    for (const t of result.items) nombres.add(t.nombre)
+    tarifas.push(...result.items.map((t) => ({ ...t, valorEnergia: toNumber(t.valorEnergia), valorInyeccion: toNumber(t.valorInyeccion) })))
     if (page * result.limit >= result.total) break
   }
-  return [...nombres].sort((a, b) => a.localeCompare(b, "es"))
+  return tarifas
 }

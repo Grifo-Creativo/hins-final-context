@@ -2,11 +2,11 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 
 vi.mock("@/lib/api/usuarios", () => ({ getMe: vi.fn() }))
 vi.mock("@/lib/api/esquemas-tarifarios", () => ({ getFranjasEfectivas: vi.fn(), listEsquemas: vi.fn() }))
-vi.mock("@/lib/api/esquema-catalogo", () => ({ listNombresTarifa: vi.fn() }))
+vi.mock("@/lib/api/esquema-catalogo", () => ({ listTarifasCatalogo: vi.fn() }))
 
 import { GET } from "@/app/api/parques/[parqueId]/socios/[socioId]/tarifas/route"
 import { getFranjasEfectivas, listEsquemas } from "@/lib/api/esquemas-tarifarios"
-import { listNombresTarifa } from "@/lib/api/esquema-catalogo"
+import { listTarifasCatalogo } from "@/lib/api/esquema-catalogo"
 import { getMe } from "@/lib/api/usuarios"
 
 const params = { params: Promise.resolve({ parqueId: "p1", socioId: "s1" }) }
@@ -16,7 +16,7 @@ describe("GET tarifas de socio", () => {
     vi.clearAllMocks()
     vi.mocked(getMe).mockResolvedValue({ role: "HINS_ADMIN" } as never)
     vi.mocked(getFranjasEfectivas).mockResolvedValue(null)
-    vi.mocked(listNombresTarifa).mockResolvedValue([])
+    vi.mocked(listTarifasCatalogo).mockResolvedValue([])
   })
 
   it("si la página quedó vacía tras borrar, devuelve la última válida", async () => {

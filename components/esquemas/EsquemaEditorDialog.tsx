@@ -8,18 +8,23 @@ import { createEsquemaAction, getBandasAction, updateEsquemaAction } from "@/com
 import { FranjaFields } from "@/components/esquemas/FranjaFields"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import type { BandaHoraria, Destino, Esquema, FranjaEfectiva } from "@/lib/api/types"
+import type { BandaHoraria, Destino, Esquema, FranjaEfectiva, Tarifa, TipoFranja } from "@/lib/api/types"
 import { getArgentinaTodayIso } from "@/lib/argentina-day-range"
 import {
   afectaIngresos,
   aplicarHorarios,
+  copiarTarifa,
   emptyFranjasForm,
+  franjasDesdeEfectiva,
   franjasToForm,
+  nombresTarifa,
   TIPOS,
   toCreateDto,
   toUpdateDto,
   validateFranjas,
+  type CampoValor,
   type EsquemaFormValues,
+  type FranjasCopiadas,
   type FranjaFormValues,
 } from "@/lib/esquema-franjas"
 
@@ -27,7 +32,7 @@ interface EsquemaEditorDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   destino: Destino
-  tarifas: readonly string[]
+  tarifas: readonly Tarifa[]
   /** Si se pasa, modo edición. */
   esquema?: Esquema
   /** Franjas efectivas actuales para "Partir de la tarifa efectiva" (solo crear). */
@@ -67,6 +72,8 @@ function EditorBody({ onOpenChange, destino, tarifas, esquema, precarga, horario
   const [aviso, setAviso] = useState<string | null>(null)
   const horasTocadas = useRef(false)
   const fechaValida = validDate(form.vigenteDesde)
+  const copiadas = useRef<FranjasCopiadas>({})
+  const nombres = nombresTarifa(tarifas)
 
   useEffect(() => {
     if (!pideBandas) return
@@ -88,18 +95,35 @@ function EditorBody({ onOpenChange, destino, tarifas, esquema, precarga, horario
 
   const setFecha = (value: string) => {
     if (pideBandas && !horasTocadas.current && validDate(value) !== fechaValida) setCargando(true)
-    setForm((prev) => ({ ...prev, vigenteDesde: value }))
+    const fechaCopia = validDate(value) ?? getArgentinaTodayIso()
+    setForm((prev) => {
+      const franjas = { ...prev.franjas }
+      for (const tipo of TIPOS) {
+        const editados = copiadas.current[tipo]
+        if (editados) franjas[tipo] = copiarTarifa(franjas[tipo], tarifas, fechaCopia, editados)
+      }
+      return { vigenteDesde: value, franjas }
+    })
   }
 
-  const setFranja = (tipo: (typeof TIPOS)[number], field: keyof FranjaFormValues, value: string) => {
+  const setFranja = (tipo: TipoFranja, field: keyof FranjaFormValues, value: string) => {
     if (field === "horaInicio" || field === "horaFin") horasTocadas.current = true
-    setForm((prev) => ({ ...prev, franjas: { ...prev.franjas, [tipo]: { ...prev.franjas[tipo], [field]: value } } }))
+    else if (field === "tarifaNombre") copiadas.current[tipo] = new Set<CampoValor>()
+    else copiadas.current[tipo]?.add(field)
+    setForm((prev) => {
+      let franja = { ...prev.franjas[tipo], [field]: value }
+      if (field === "tarifaNombre") {
+        const fechaCopia = validDate(prev.vigenteDesde) ?? getArgentinaTodayIso()
+        franja = copiarTarifa(franja, tarifas, fechaCopia, new Set())
+      }
+      return { ...prev, franjas: { ...prev.franjas, [tipo]: franja } }
+    })
   }
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (isPending || cargando) return
-    const validationError = validateFranjas(form, tarifas)
+    const validationError = validateFranjas(form, nombres)
     if (validationError) {
       setError(validationError)
       return
@@ -132,7 +156,8 @@ function EditorBody({ onOpenChange, destino, tarifas, esquema, precarga, horario
       />
       <p className="text-xs text-muted-foreground">
         Los horarios (inicio inclusivo, fin exclusivo, hora de Argentina) vienen precargados y deben cubrir las 24
-        horas. Si dejas un valor vacío, se usa el de la tarifa.
+        horas. Al elegir una tarifa se copian sus valores; puedes
+        ajustarlos. Si dejas uno vacío, se usa el de la tarifa.
       </p>
 
       {aviso ? (
@@ -149,7 +174,9 @@ function EditorBody({ onOpenChange, destino, tarifas, esquema, precarga, horario
           className="self-start"
           onClick={() => {
             horasTocadas.current = true
-            setForm((prev) => ({ ...prev, franjas: franjasToForm(precarga) }))
+            const inicio = franjasDesdeEfectiva(precarga, tarifas, fechaValida ?? getArgentinaTodayIso())
+            copiadas.current = inicio.editados
+            setForm((prev) => ({ ...prev, franjas: inicio.franjas }))
           }}
         >
           Partir de la tarifa efectiva
@@ -161,7 +188,7 @@ function EditorBody({ onOpenChange, destino, tarifas, esquema, precarga, horario
           key={tipo}
           tipo={tipo}
           values={form.franjas[tipo]}
-          tarifas={tarifas}
+          tarifas={nombres}
           onChange={(field, value) => setFranja(tipo, field, value)}
         />
       ))}

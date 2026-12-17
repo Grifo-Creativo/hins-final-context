@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 
 import { ForbiddenError, UnauthorizedError } from "@/lib/api/client"
-import { listNombresTarifa } from "@/lib/api/esquema-catalogo"
+import { listTarifasCatalogo } from "@/lib/api/esquema-catalogo"
 import { getFranjasEfectivas, listEsquemas } from "@/lib/api/esquemas-tarifarios"
 import { clampPage, parsePage } from "@/lib/api/paginated"
 import { getMe } from "@/lib/api/usuarios"
@@ -34,7 +34,7 @@ export async function GET(request: Request, { params }: RouteParams) {
     const [efectivas, primera, catalogo] = await Promise.all([
       getFranjasEfectivas(destino, fecha),
       listEsquemas(destino, { page }),
-      canWrite ? listNombresTarifa(parqueId) : Promise.resolve([]),
+      canWrite ? listTarifasCatalogo(parqueId) : Promise.resolve([]),
     ])
     // Tras borrar el último registro de una página se retrocede a la última válida.
     let historial = primera

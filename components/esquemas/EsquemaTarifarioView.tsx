@@ -5,13 +5,13 @@ import { EsquemaParquePanel } from "@/components/esquemas/EsquemaParquePanel"
 import { TarifasView } from "@/components/tarifas/TarifasView"
 import { UnauthorizedError } from "@/lib/api/client"
 import { resolveDashboardContext } from "@/lib/api/dashboard-context"
-import { listNombresTarifa } from "@/lib/api/esquema-catalogo"
+import { listTarifasCatalogo } from "@/lib/api/esquema-catalogo"
 import { getFranjasEfectivas, listEsquemas } from "@/lib/api/esquemas-tarifarios"
 import { requireReader } from "@/lib/api/guards"
 import { loadList } from "@/lib/api/load-list"
 import { parsePage } from "@/lib/api/paginated"
 import { listTarifas } from "@/lib/api/tarifas"
-import type { Destino, FranjasEfectivas } from "@/lib/api/types"
+import type { Destino, FranjasEfectivas, Tarifa } from "@/lib/api/types"
 import { getArgentinaTodayIso } from "@/lib/argentina-day-range"
 
 interface EsquemaTarifarioViewProps {
@@ -21,7 +21,7 @@ interface EsquemaTarifarioViewProps {
 interface LoadedContext {
   parqueId: string
   efectivas: FranjasEfectivas | null
-  catalogo: string[]
+  catalogo: Tarifa[]
   efectivasError: string | null
 }
 
@@ -38,7 +38,7 @@ async function loadContext(proyectoId: string, fecha: string, loadCatalogo: bool
           return { value: null, error: error instanceof Error ? error.message : "No se pudo cargar la tarifa efectiva" }
         }
       ),
-      loadCatalogo ? listNombresTarifa(parqueId) : Promise.resolve([] as string[]),
+      loadCatalogo ? listTarifasCatalogo(parqueId) : Promise.resolve([] as Tarifa[]),
     ])
     return { parqueId, efectivas: efectivas.value, catalogo, efectivasError: efectivas.error }
   } catch (error) {

@@ -4,15 +4,20 @@ import {
   afectaIngresos,
   aplicarHorarios,
   avisoBorrado,
+  copiarTarifa,
+  franjasDesdeEfectiva,
+  nombresTarifa,
+  tarifaVigente,
   tieneEsquemaAnterior,
   emptyFranjasForm,
   franjasToForm,
   toCreateDto,
   toUpdateDto,
   validateFranjas,
+  type CampoValor,
   type EsquemaFormValues,
 } from "@/lib/esquema-franjas"
-import type { Esquema, FranjaEfectiva } from "@/lib/api/types"
+import type { Esquema, FranjaEfectiva, Tarifa } from "@/lib/api/types"
 
 const TARIFAS = ["Resto", "Pico", "Valle"]
 
@@ -251,5 +256,86 @@ describe("unidad de franja", () => {
 describe("fechas pasadas", () => {
   it("validateFranjas las acepta", () => {
     expect(validateFranjas({ ...valid(), vigenteDesde: "2020-01-01" }, TARIFAS)).toBeNull()
+  })
+})
+
+const tarifa = (nombre: string, vigenteDesde: string, extra: Partial<Tarifa> = {}) =>
+  ({ nombre, vigenteDesde, valorEnergia: 10, valorInyeccion: 5, unidad: "ARS/kWh", ...extra }) as Tarifa
+
+const CATALOGO_TARIFAS = [
+  tarifa("Pico", "2026-06-01", { valorEnergia: 20, valorInyeccion: 8 }),
+  tarifa("Pico", "2026-01-01"),
+  tarifa("Étnica", "2026-01-01", { valorInyeccion: 0, unidad: "$/MWh" }),
+]
+
+const franjaPico = () => ({ ...emptyFranjasForm().franjas.PICO, tarifaNombre: "Pico", horaInicio: "18:00", horaFin: "23:00" })
+const sinEditar = new Set<CampoValor>()
+
+describe("nombresTarifa y tarifaVigente", () => {
+  it("nombres únicos en orden español", () => {
+    expect(nombresTarifa(CATALOGO_TARIFAS)).toEqual(["Étnica", "Pico"])
+  })
+
+  it("elige la versión de mayor vigenteDesde hasta la fecha, inclusive", () => {
+    expect(tarifaVigente(CATALOGO_TARIFAS, "Pico", "2026-05-31")?.valorEnergia).toBe(10)
+    expect(tarifaVigente(CATALOGO_TARIFAS, "Pico", "2026-06-01")?.valorEnergia).toBe(20)
+  })
+
+  it("acepta vigenteDesde con hora y rige el mismo día", () => {
+    const conHora = [tarifa("Pico", "2026-12-17T00:00:00.000Z", { valorEnergia: 7 })]
+    expect(tarifaVigente(conHora, "Pico", "2026-12-17")?.valorEnergia).toBe(7)
+    expect(tarifaVigente(conHora, "Pico", "2026-12-16")).toBeUndefined()
+  })
+
+  it("sin versión vigente devuelve undefined", () => {
+    expect(tarifaVigente(CATALOGO_TARIFAS, "Pico", "2025-12-31")).toBeUndefined()
+  })
+})
+
+describe("copiarTarifa", () => {
+  it("copia los tres campos sin tocar tarifa ni horarios", () => {
+    expect(copiarTarifa(franjaPico(), CATALOGO_TARIFAS, "2026-07-01", sinEditar)).toEqual({
+      ...franjaPico(),
+      valorEnergia: "20",
+      valorInyeccion: "8",
+      unidad: "ARS/kWh",
+    })
+  })
+
+  it("copia el 0 y deja vacía una unidad no admitida", () => {
+    const r = copiarTarifa({ ...franjaPico(), tarifaNombre: "Étnica" }, CATALOGO_TARIFAS, "2026-07-01", sinEditar)
+    expect(r.valorInyeccion).toBe("0")
+    expect(r.unidad).toBe("")
+  })
+
+  it("sin versión vigente vacía los campos", () => {
+    const r = copiarTarifa({ ...franjaPico(), valorEnergia: "20" }, CATALOGO_TARIFAS, "2025-01-01", sinEditar)
+    expect([r.valorEnergia, r.valorInyeccion, r.unidad]).toEqual(["", "", ""])
+  })
+
+  it("respeta los campos editados, incluso vaciados a mano", () => {
+    const editada = { ...franjaPico(), valorEnergia: "33", valorInyeccion: "" }
+    const r = copiarTarifa(editada, CATALOGO_TARIFAS, "2026-07-01", new Set<CampoValor>(["valorEnergia", "valorInyeccion"]))
+    expect([r.valorEnergia, r.valorInyeccion, r.unidad]).toEqual(["33", "", "ARS/kWh"])
+  })
+})
+
+describe("franjasDesdeEfectiva", () => {
+  it("copia el catálogo y encima los valores propios", () => {
+    const precarga = [
+      {
+        tipo: "PICO",
+        tarifaNombre: "Pico",
+        horaInicio: "18:00",
+        horaFin: "23:00",
+        valorEnergia: { valor: 99, origen: "PROPIO" },
+        valorInyeccion: { valor: 8, origen: "CATALOGO" },
+        unidad: { valor: "ARS/kWh", origen: "CATALOGO" },
+      },
+    ] as unknown as FranjaEfectiva[]
+    const r = franjasDesdeEfectiva(precarga, CATALOGO_TARIFAS, "2026-07-01")
+    expect([r.franjas.PICO.valorEnergia, r.franjas.PICO.valorInyeccion, r.franjas.PICO.unidad]).toEqual(["99", "8", "ARS/kWh"])
+    expect([...(r.editados.PICO ?? [])]).toEqual(["valorEnergia"])
+    expect(r.editados.RESTO).toBeUndefined()
   })
 })

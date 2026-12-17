@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { TIPOS_FRANJA } from "@/lib/admin-options"
 import type { PaginatedResponse } from "@/lib/api/paginated"
-import type { Destino, Esquema, EsquemaEstado, FranjasEfectivas } from "@/lib/api/types"
+import type { Destino, Esquema, EsquemaEstado, FranjasEfectivas, Tarifa } from "@/lib/api/types"
 import { avisoBorrado, tieneEsquemaAnterior } from "@/lib/esquema-franjas"
 
 const ESTADO_LABEL: Record<EsquemaEstado, string> = { HISTORICA: "Histórico", VIGENTE: "Vigente", FUTURA: "Futuro" }
@@ -29,7 +29,7 @@ export interface EsquemaPanelProps {
   destino: Destino
   efectivas: FranjasEfectivas | null
   historial: PaginatedResponse<Esquema>
-  catalogo: string[]
+  catalogo: Tarifa[]
   canWrite: boolean
   fecha: string
   loadError?: string | null
