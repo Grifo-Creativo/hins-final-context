@@ -14,7 +14,7 @@ import { Sheet, SheetContent } from "@/components/ui/sheet"
 import { SheetOpsHeader, SheetOpsScroll } from "@/components/ui/sheet-ops"
 import { Separator } from "@/components/ui/separator"
 import { subirFotoParque } from "@/lib/foto-parque"
-import type { Parque } from "@/lib/api/types"
+import type { Parque, ModeloNegocio } from "@/lib/api/types"
 import {
   CAMPOS_EQUIPAMIENTO,
   MESES,
@@ -30,7 +30,7 @@ import { cn } from "@/lib/utils"
 
 interface EditarParqueSheetProps {
   parque: Parque
-  modelo: "GDD" | "GDCV"
+  modelo: ModeloNegocio
   open: boolean
   onOpenChange: (open: boolean) => void
   onGuardado: (mensaje: string) => void

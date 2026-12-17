@@ -11,7 +11,7 @@ interface RouteParams {
   params: Promise<{ parqueId: string }>
 }
 
-const RUTAS_PARQUE = ["/gdd/performance", "/gdd/roi", "/gdcv/performance", "/gdcv/roi"]
+const RUTAS_PARQUE = ["/gdd/performance", "/gdd/roi", "/gdc/performance", "/gdc/roi", "/gdcv/performance", "/gdcv/roi"]
 
 /**
  * Proxy autenticado de la imagen: el backend exige `Authorization`, que un `<img>` no puede

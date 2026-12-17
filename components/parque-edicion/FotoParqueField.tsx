@@ -1,6 +1,7 @@
 // components/parque-edicion/FotoParqueField.tsx
 "use client"
 
+import type { ModeloNegocio } from "@/lib/api/types"
 import { useState } from "react"
 import { CameraIcon, ImageIcon } from "lucide-react"
 
@@ -12,7 +13,7 @@ import { TIPOS_FOTO_PERMITIDOS, rutaFotoParque } from "@/lib/foto-parque"
 interface FotoParqueFieldProps {
   parqueId: string
   nombre: string
-  modelo: "GDD" | "GDCV"
+  modelo: ModeloNegocio
   /** `fotoUrl` vigente del parque (ruta con `?v=`) o null si no tiene. */
   fotoUrl: string | null | undefined
   /** Archivo nuevo elegido y ya validado, o null. */

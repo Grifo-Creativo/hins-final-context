@@ -22,6 +22,7 @@ import type {
   GeneracionEstimadaMes,
   GuardarRoiPayload,
   GuardarRoiResult,
+  ModeloNegocio,
   Parque,
 } from "@/lib/api/types"
 import { getArgentinaTodayIso } from "@/lib/argentina-day-range"
@@ -53,7 +54,7 @@ type Carga =
 
 interface EditarRoiSheetProps {
   parqueId: string
-  modelo: "GDD" | "GDCV"
+  modelo: ModeloNegocio
   open: boolean
   onOpenChange: (open: boolean) => void
   onGuardado: (mensaje: string) => void
@@ -162,7 +163,7 @@ function FormularioRoi({
   onGuardado,
 }: {
   datos: DatosEdicionRoi
-  modelo: "GDD" | "GDCV"
+  modelo: ModeloNegocio
   onOpenChange: (open: boolean) => void
   onGuardado: (mensaje: string) => void
 }) {

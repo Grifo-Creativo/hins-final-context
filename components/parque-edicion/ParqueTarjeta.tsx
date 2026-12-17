@@ -9,14 +9,14 @@ import { FotoParqueDialog } from "@/components/parque-edicion/FotoParqueDialog"
 import { ParkDetailsCard } from "@/components/ui/park-details-card"
 import { ParkEquipmentDialog } from "@/components/ui/park-equipment-dialog"
 import { rutaFotoParque } from "@/lib/foto-parque"
-import type { Parque } from "@/lib/api/types"
+import type { Parque, ModeloNegocio } from "@/lib/api/types"
 import { parqueToDetailsMetrics, parqueToDetalleItems } from "@/lib/park-details-metrics"
 
 type Overlay = "foto" | "detalle" | "editar" | null
 
 interface ParqueTarjetaProps {
   parque: Parque
-  modelo: "GDD" | "GDCV"
+  modelo: ModeloNegocio
   /** HINS Admin y AGC (spec 016 FR-003): calculado en el servidor. */
   puedeEditar: boolean
   imageFallbackSrc: string

@@ -65,6 +65,7 @@ type DailyEnergiaResult =
   | { key: string; status: "error" }
 
 interface GdcvPerformanceViewProps {
+  modelo: "GDC" | "GDCV"
   /** Parque real — la tarjeta (ParqueTarjeta) se alimenta de acá. */
   parque: Parque
   /** Spec 018: HINS Admin y AGC pueden cambiar la foto y editar el parque desde la tarjeta. */
@@ -114,6 +115,7 @@ interface GdcvPerformanceViewProps {
 }
 
 export function GdcvPerformanceView({
+  modelo,
   parque,
   puedeEditar,
   registrosEnergia,
@@ -270,7 +272,7 @@ export function GdcvPerformanceView({
       <div className={GDD_PERFORMANCE_TOP_ROW_GRID}>
         <ParqueTarjeta
           parque={parque}
-          modelo="GDCV"
+          modelo={modelo}
           puedeEditar={puedeEditar}
           imageFallbackSrc={gdcvParkDetails.imageSrc}
           imageAlt={gdcvParkDetails.imageAlt}

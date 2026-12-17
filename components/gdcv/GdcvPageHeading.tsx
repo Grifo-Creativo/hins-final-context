@@ -10,29 +10,27 @@ import { ModelBadge } from "@/components/ui/model-badge"
 import { RoiCurrencyTabs } from "@/components/ui/roi-currency-tabs"
 import { TabsForBlocks } from "@/components/ui/tabs-for-blocks"
 import type { Parque } from "@/lib/api/types"
+import { rutaModelo } from "@/lib/modelo-rutas"
 import { useDashboardParkName } from "@/hooks/use-dashboard-park-name"
 
-const navTabs = [
-  { value: "/gdcv/performance", label: "Performance" },
-  {
-    value: "/gdcv/roi",
-    label: "Retorno de Inversión",
-    labelMobile: "ROI",
-  },
-]
 
 interface GdcvPageHeadingProps {
+  modelo: "GDC" | "GDCV"
   /** Spec 016: parque ya resuelto en el servidor y si el usuario puede editarlo. */
   edicion?: { parque: Parque; puedeEditar: boolean; faltantesRoi?: string[] }
 }
 
-export function GdcvPageHeading({ edicion }: GdcvPageHeadingProps) {
+export function GdcvPageHeading({ modelo, edicion }: GdcvPageHeadingProps) {
+  const navTabs = [
+    { value: rutaModelo(modelo, "performance"), label: "Performance" },
+    { value: rutaModelo(modelo, "roi"), label: "Retorno de Inversión", labelMobile: "ROI" },
+  ]
   const pathname = usePathname()
   const router = useRouter()
   const searchParams = useSearchParams()
   const currency = searchParams.get("currency") ?? "usd"
-  const isRoiView = pathname === "/gdcv/roi"
-  const gdcvParkNameHook = useDashboardParkName("Parque GDCV")
+  const isRoiView = pathname === rutaModelo(modelo, "roi")
+  const gdcvParkNameHook = useDashboardParkName(`Parque ${modelo}`)
   // El nombre del servidor tiene prioridad: el hook no se reconsulta tras router.refresh().
   const gdcvParkName = edicion?.parque.nombreExterno ?? gdcvParkNameHook
 
@@ -58,7 +56,7 @@ export function GdcvPageHeading({ edicion }: GdcvPageHeadingProps) {
         <h1 className="min-w-0 max-w-full text-balance text-3xl font-bold tracking-tight text-foreground md:text-4xl">
           {gdcvParkName}
         </h1>
-        <ModelBadge model="GDCV" />
+        <ModelBadge model={modelo} />
       </div>
       <div className="flex w-full min-w-0 items-center gap-4 sm:w-auto sm:gap-6">
         {isRoiView && (
@@ -76,7 +74,7 @@ export function GdcvPageHeading({ edicion }: GdcvPageHeadingProps) {
         />
         <DashboardDownloadsMenu variant="gdcv-agc" />
         {edicion?.puedeEditar && (
-          <ParqueAccionesMenu parque={edicion.parque} modelo="GDCV" faltantesRoi={edicion.faltantesRoi} />
+          <ParqueAccionesMenu parque={edicion.parque} modelo={modelo} faltantesRoi={edicion.faltantesRoi} />
         )}
         {edicion && !edicion.puedeEditar && <RoiIncompletoModal faltantes={edicion.faltantesRoi ?? []} />}
       </div>

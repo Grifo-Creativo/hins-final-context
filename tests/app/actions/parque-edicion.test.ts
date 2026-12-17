@@ -21,14 +21,14 @@ import { ForbiddenError } from "@/lib/api/client"
 import { updateParque } from "@/lib/api/parques"
 import { actualizarEscenario, borrarGeneracionMes, cargarGeneracionEstimada, crearEscenario } from "@/lib/api/proyecciones"
 
-const RUTAS = ["/gdd/performance", "/gdd/roi", "/gdcv/performance", "/gdcv/roi"]
+const RUTAS = ["/gdd/performance", "/gdd/roi", "/gdc/performance", "/gdc/roi", "/gdcv/performance", "/gdcv/roi"]
 
 beforeEach(() => {
   vi.clearAllMocks()
 })
 
 describe("actualizarParqueAction", () => {
-  it("llama updateParque, revalida las 4 rutas y devuelve la entidad", async () => {
+  it("llama updateParque, revalida las 6 rutas y devuelve la entidad", async () => {
     vi.mocked(updateParque).mockResolvedValue({ id: "p1" } as never)
     const result = await actualizarParqueAction("p1", { nombreExterno: "Nuevo" })
     expect(updateParque).toHaveBeenCalledWith("p1", { nombreExterno: "Nuevo" })

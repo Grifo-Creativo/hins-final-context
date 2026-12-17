@@ -6,13 +6,13 @@ Tests primero en lógica pura (constitución III); sin tests de componentes.
 
 ## Phase 1: Setup
 
-- [ ] T001 Ejecutar `npm test` y `npx tsc --noEmit` como línea base y `npx eslint -f json .` guardando el resultado para comparar lint al final
+- [X] T001 Ejecutar `npm test` y `npx tsc --noEmit` como línea base y `npx eslint -f json .` guardando el resultado para comparar lint al final
 
 ## Phase 2: Foundational (modelo y rutas)
 
-- [ ] T002 Test que falle para `baseModelo(modelo)` (`/gdd`, `/gdc`, `/gdcv`) y `rutaModelo(modelo, "performance" | "roi")` en tests/lib/modelo-rutas.test.ts
-- [ ] T003 Crear lib/modelo-rutas.ts con `baseModelo` y `rutaModelo` usando `ModeloNegocio` de lib/api/types.ts
-- [ ] T004 [P] Ampliar `modelo: "GDD" | "GDCV"` a `ModeloNegocio` en components/parque-edicion/ParqueTarjeta.tsx, ParqueAccionesMenu.tsx, EditarParqueSheet.tsx, EditarRoiSheet.tsx (dos tipos) y FotoParqueField.tsx
+- [X] T002 Test que falle para `baseModelo(modelo)` (`/gdd`, `/gdc`, `/gdcv`) y `rutaModelo(modelo, "performance" | "roi")` en tests/lib/modelo-rutas.test.ts
+- [X] T003 Crear lib/modelo-rutas.ts con `baseModelo` y `rutaModelo` usando `ModeloNegocio` de lib/api/types.ts
+- [X] T004 [P] Ampliar `modelo: "GDD" | "GDCV"` a `ModeloNegocio` en components/parque-edicion/ParqueTarjeta.tsx, ParqueAccionesMenu.tsx, EditarParqueSheet.tsx, EditarRoiSheet.tsx (dos tipos) y FotoParqueField.tsx
 
 **Checkpoint**: `tsc` limpio; GDD y GDCV sin cambios.
 
@@ -22,11 +22,11 @@ Tests primero en lógica pura (constitución III); sin tests de componentes.
 
 **Independent Test**: abrir `/gdc/performance?proyectoId=…` y comparar con GDCV.
 
-- [ ] T005 [US1] Mover el cuerpo de app/gdcv/performance/page.tsx (carga de datos, permisos y render) a components/gdcv/GdcvPerformancePage.tsx, un Server Component con props `searchParams` y `modelo`
-- [ ] T006 [US1] Dejar app/gdcv/performance/page.tsx como página fina que renderiza `GdcvPerformancePage` con `modelo="GDCV"`
-- [ ] T007 [US1] Reemplazar el marcador de posición de app/gdc/performance/page.tsx por `GdcvPerformancePage` con `modelo="GDC"`
-- [ ] T008 [US1] En components/gdcv/GdcvPageHeading.tsx recibir `modelo`: pestañas y `isRoiView` con `rutaModelo`, `ModelBadge model={modelo}`, `ParqueAccionesMenu modelo={modelo}` y nombre por defecto "Parque {modelo}"
-- [ ] T009 [US1] En components/gdcv/GdcvPerformanceView.tsx recibir `modelo` y pasarlo a `ParqueTarjeta` (en vez de `"GDCV"` fijo); `GdcvPerformancePage` lo suministra
+- [X] T005 [US1] Mover el cuerpo de app/gdcv/performance/page.tsx (carga de datos, permisos y render) a components/gdcv/GdcvPerformancePage.tsx, un Server Component con props `searchParams` y `modelo`
+- [X] T006 [US1] Dejar app/gdcv/performance/page.tsx como página fina que renderiza `GdcvPerformancePage` con `modelo="GDCV"`
+- [X] T007 [US1] Reemplazar el marcador de posición de app/gdc/performance/page.tsx por `GdcvPerformancePage` con `modelo="GDC"`
+- [X] T008 [US1] En components/gdcv/GdcvPageHeading.tsx recibir `modelo`: pestañas y `isRoiView` con `rutaModelo`, `ModelBadge model={modelo}`, `ParqueAccionesMenu modelo={modelo}` y nombre por defecto "Parque {modelo}"
+- [X] T009 [US1] En components/gdcv/GdcvPerformanceView.tsx recibir `modelo` y pasarlo a `ParqueTarjeta` (en vez de `"GDCV"` fijo); `GdcvPerformancePage` lo suministra
 
 **Checkpoint**: MVP funcional; GDCV igual que antes.
 
@@ -36,8 +36,8 @@ Tests primero en lógica pura (constitución III); sin tests de componentes.
 
 **Independent Test**: abrir `/gdc/roi` y cambiar de moneda: la URL se mantiene en `/gdc/roi`.
 
-- [ ] T010 [US2] Mover el cuerpo de app/gdcv/roi/page.tsx a components/gdcv/GdcvRoiPage.tsx con props `searchParams` y `modelo`, pasando `modelo` a `GdcvPageHeading`
-- [ ] T011 [US2] Dejar app/gdcv/roi/page.tsx fina con `modelo="GDCV"` y reemplazar app/gdc/roi/page.tsx por `GdcvRoiPage` con `modelo="GDC"`
+- [X] T010 [US2] Mover el cuerpo de app/gdcv/roi/page.tsx a components/gdcv/GdcvRoiPage.tsx con props `searchParams` y `modelo`, pasando `modelo` a `GdcvPageHeading`
+- [X] T011 [US2] Dejar app/gdcv/roi/page.tsx fina con `modelo="GDCV"` y reemplazar app/gdc/roi/page.tsx por `GdcvRoiPage` con `modelo="GDC"`
 
 ## Phase 5: User Story 3 - Editar parque y ROI en GDC (P2)
 
@@ -45,7 +45,7 @@ Tests primero en lógica pura (constitución III); sin tests de componentes.
 
 **Independent Test**: editar un dato de parque y de ROI desde `/gdc/...`.
 
-- [ ] T012 [US3] Verificar que `ParqueAccionesMenu`, `EditarParqueSheet`, `FotoParqueField` y `EditarRoiSheet` propagan `modelo` a `ModelBadge` y no comparan contra `"GDCV"`/`"GDD"` (buscar con grep); corregir lo que falle en components/parque-edicion/
+- [X] T012 [US3] Verificar que `ParqueAccionesMenu`, `EditarParqueSheet`, `FotoParqueField` y `EditarRoiSheet` propagan `modelo` a `ModelBadge` y no comparan contra `"GDCV"`/`"GDD"` (buscar con grep); corregir lo que falle en components/parque-edicion/
 
 ## Phase 6: User Story 4 - Navegación y acciones dentro de GDC (P2)
 
@@ -53,12 +53,12 @@ Tests primero en lógica pura (constitución III); sin tests de componentes.
 
 **Independent Test**: recorrer pestañas, menú lateral y botones, y crear un socio.
 
-- [ ] T013 [US4] Buscar `"/gdcv` y `"/gdd` en components/gdcv/, components/layout/ y components/ui/ y confirmar que cada aparición en un flujo de GDC usa `rutaModelo`/`buildParkNav`; las del portal del socio quedan como están; corregir las demás
-- [ ] T014 [US4] Confirmar que app/gdcv/socios/actions.ts y las acciones de esquemas/tarifas no dependen de la ruta (usan `router.refresh()` o rutas `/gdc/tarifas` ya incluidas); no cambiar si es así
+- [X] T013 [US4] Buscar `"/gdcv` y `"/gdd` en components/gdcv/, components/layout/ y components/ui/ y confirmar que cada aparición en un flujo de GDC usa `rutaModelo`/`buildParkNav`; las del portal del socio quedan como están; corregir las demás
+- [X] T014 [US4] Confirmar que app/gdcv/socios/actions.ts y las acciones de esquemas/tarifas no dependen de la ruta (usan `router.refresh()` o rutas `/gdc/tarifas` ya incluidas); no cambiar si es así
 
 ## Phase 7: Polish
 
-- [ ] T015 `npm test`, `npx tsc --noEmit`, `npm run lint` (sin hallazgos nuevos frente a T001) y `npm run build`
+- [X] T015 `npm test`, `npx tsc --noEmit`, `npm run lint` (sin hallazgos nuevos frente a T001) y `npm run build`
 - [ ] T016 Validación manual de specs/023-gdc-pantallas-gdcv/quickstart.md con proyectos GDC, GDCV y GDD (requiere sesión admin)
 
 ## Dependencies
