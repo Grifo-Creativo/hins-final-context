@@ -329,6 +329,13 @@ export interface ConsolidadoMedidorPrincipal {
   energiaActivaExportadaKwh: number | null
 }
 
+/** Energía mensual del medidor principal (GET /parques/{id}/medidor-principal/energia sin periodo). */
+export interface RegistroMedidorMensual {
+  /** YYYY-MM, hora Argentina. */
+  periodo: string
+  energiaExportadaKwh: number | null
+}
+
 export interface RegistrarRoiDto {
   socioId?: string
   periodo: string

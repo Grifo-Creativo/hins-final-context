@@ -1,5 +1,9 @@
 import { apiFetch } from "@/lib/api/client"
-import type { ConsolidadoMedidorPrincipal, RegistroMedidorPrincipal } from "@/lib/api/types"
+import type {
+  ConsolidadoMedidorPrincipal,
+  RegistroMedidorMensual,
+  RegistroMedidorPrincipal,
+} from "@/lib/api/types"
 
 /**
  * El backend serializa campos Decimal (Prisma) como string en JSON para no
@@ -9,7 +13,7 @@ import type { ConsolidadoMedidorPrincipal, RegistroMedidorPrincipal } from "@/li
  * observado: valores astronómicos en el gráfico 1D). `""`/no numérico → null.
  */
 function toNumberOrNull(value: unknown): number | null {
-  if (value === null || value === undefined) return null
+  if (value === null || value === undefined || value === "") return null
   const n = typeof value === "number" ? value : Number(value)
   return Number.isFinite(n) ? n : null
 }
@@ -79,4 +83,23 @@ export async function listRegistrosMedidorPrincipal(
     fechaHora: r.fechaHora,
     energiaActivaExportadaWh: toNumberOrNull(r.energiaActivaExportada),
   }))
+}
+
+interface EnergiaMedidorDto {
+  periodo?: string
+  energiaExportadaKwh: number | string | null
+}
+
+/**
+ * Todo el historial mensual del medidor principal en un solo pedido — fuente
+ * principal del gráfico 6M/1A/TODO. `[]` en 404 (sin medidor principal).
+ * Ver specs/024-rangos-grafico-energia/contracts/medidor-principal-energia-mensual.md.
+ */
+export async function listEnergiaMedidorMensual(parqueId: string): Promise<RegistroMedidorMensual[]> {
+  const registros = await apiFetch<EnergiaMedidorDto[]>(`/parques/${parqueId}/medidor-principal/energia`)
+  return (registros ?? []).flatMap((r) =>
+    r.periodo && /^\d{4}-\d{2}$/.test(r.periodo)
+      ? [{ periodo: r.periodo, energiaExportadaKwh: toNumberOrNull(r.energiaExportadaKwh) }]
+      : []
+  )
 }
