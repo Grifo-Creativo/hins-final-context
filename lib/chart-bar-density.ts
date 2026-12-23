@@ -37,6 +37,6 @@ export function getChartBarDensity(
     showBarLabels: barCount <= CHART_BAR_LABELS_MAX,
     xAxisAngle: barCount > 8 ? -40 : 0,
     xAxisHeight: barCount > 8 ? 56 : 32,
-    xAxisInterval: barCount > 24 ? 2 : barCount > 16 ? 1 : 0,
+    xAxisInterval: barCount > 24 ? Math.ceil(barCount / 12) - 1 : barCount > 16 ? 1 : 0,
   }
 }

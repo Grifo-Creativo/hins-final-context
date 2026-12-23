@@ -3,9 +3,10 @@ import type {
   RegistroEnergiaDia,
   RegistroEnergiaDiario,
   RegistroEnergiaMensual,
+  RegistroMedidorMensual,
   RegistroMedidorPrincipal,
 } from "@/lib/api/types"
-import { formatPeriodoLabel } from "@/lib/format-periodo"
+import { formatPeriodoLabel, MONTH_NAMES_ES } from "@/lib/format-periodo"
 
 /** Estado de la consulta DIMMs para el período actual — ver app/gdcv/performance/page.tsx. */
 export type RegistroDimmsMesActual =
@@ -13,10 +14,10 @@ export type RegistroDimmsMesActual =
   | { status: "sin-medidor" }
   | { status: "error" }
 
-export interface RegistroDimmsPorPeriodo {
-  periodo: string
-  dato: ConsolidadoMedidorPrincipal | null
-}
+/** Estado de la serie mensual del medidor principal; sin medidor = "ok" con lista vacía. */
+export type EstadoMedidorMensual =
+  | { status: "ok"; registros: RegistroMedidorMensual[] }
+  | { status: "error" }
 
 /**
  * Punto de comparación DIMMs (principal) vs Huawei (secundario) para un mismo
@@ -44,28 +45,69 @@ export function buildComparativaGeneracionMesActual(
   }
 }
 
+export type RangoMensual = "6m" | "1a" | "todo"
+
+const MESES_POR_RANGO = { "6m": 6, "1a": 12 } as const
+
+/** Meses desde el año 0 — permite restar y recorrer períodos "YYYY-MM". */
+function indiceDeMes(periodo: string): number {
+  const [year, month] = periodo.split("-").map(Number)
+  return year * 12 + month - 1
+}
+
+function periodoDeIndice(indice: number): string {
+  return `${Math.floor(indice / 12)}-${String((indice % 12) + 1).padStart(2, "0")}`
+}
+
+/** "2026-03" → "Mar 26" (el tooltip del gráfico lo expande a "Marzo 2026"). */
+function formatPeriodoCorto(periodo: string): string {
+  const [year, month] = periodo.split("-").map(Number)
+  return `${MONTH_NAMES_ES[month - 1].slice(0, 3)} ${String(year).slice(-2)}`
+}
+
 /**
- * Serie comparativa multi-mes para el gráfico de rango (6M/1A), alineando por
- * `periodo` los consolidados DIMMs (uno por mes consultado) con la serie
- * mensual de Huawei ya existente.
+ * Serie del gráfico 6M/1A/TODO: un punto por cada mes calendario de la ventana,
+ * que termina en `periodoActual`. TODO arranca en el inicio de operaciones, o
+ * antes si ya hay datos. `[]` si ningún mes de la ventana tiene valor.
+ * Ver specs/024-rangos-grafico-energia/data-model.md.
  */
-export function buildComparativaGeneracionSeries(
-  dimmsPorPeriodo: { periodo: string; dato: ConsolidadoMedidorPrincipal | null }[],
+export function buildSerieRango({
+  range,
+  periodoActual,
+  inicioOperaciones,
+  medidor,
+  huawei,
+}: {
+  range: RangoMensual
+  periodoActual: string
+  inicioOperaciones: string
+  medidor: RegistroMedidorMensual[]
   huawei: RegistroEnergiaMensual[]
-): ComparativaGeneracionPunto[] {
-  const dimmsByPeriodo = new Map(dimmsPorPeriodo.map(({ periodo, dato }) => [periodo, dato]))
-  const huaweiByPeriodo = new Map(huawei.map((r) => [r.periodo, r]))
+}): { label: string; dimmsKwh: number | null; huaweiKwh: number | null }[] {
+  const dimmsByPeriodo = new Map(medidor.map((r) => [r.periodo, r.energiaExportadaKwh]))
+  const huaweiByPeriodo = new Map(huawei.map((r) => [r.periodo, r.energiaMesKwh]))
 
-  const periodos = [...new Set([...dimmsByPeriodo.keys(), ...huaweiByPeriodo.keys()])].sort(
-    (a, b) => a.localeCompare(b)
-  )
+  const ultimo = indiceDeMes(periodoActual)
+  let primero: number
+  if (range === "todo") {
+    const conDato = [...dimmsByPeriodo, ...huaweiByPeriodo]
+      .filter(([, kwh]) => kwh !== null && kwh !== undefined)
+      .map(([periodo]) => indiceDeMes(periodo))
+    primero = Math.min(indiceDeMes(inicioOperaciones), ...conDato)
+  } else {
+    primero = ultimo - MESES_POR_RANGO[range] + 1
+  }
 
-  return periodos.map((periodo) => ({
-    periodo,
-    label: formatPeriodoLabel(periodo),
-    dimmsKwh: dimmsByPeriodo.get(periodo)?.energiaActivaExportadaKwh ?? null,
-    huaweiKwh: huaweiByPeriodo.get(periodo)?.energiaMesKwh ?? null,
-  }))
+  const serie = Array.from({ length: Math.max(0, ultimo - primero + 1) }, (_, i) => {
+    const periodo = periodoDeIndice(primero + i)
+    return {
+      label: formatPeriodoCorto(periodo),
+      dimmsKwh: dimmsByPeriodo.get(periodo) ?? null,
+      huaweiKwh: huaweiByPeriodo.get(periodo) ?? null,
+    }
+  })
+
+  return serie.some((p) => p.dimmsKwh !== null || p.huaweiKwh !== null) ? serie : []
 }
 
 /**
@@ -207,16 +249,4 @@ export function buildComparativaGeneracionMensualDiaria(
       huaweiKwh: huaweiByDay.get(fecha) ?? null,
     }
   })
-}
-
-/** Filas listas para `ParkEnergyBarChart` `variant="comparative"` (mismo `label`/`dimmsKwh`/`huaweiKwh`). */
-export function getComparativaGeneracionChartRows(
-  dimmsPorPeriodo: { periodo: string; dato: ConsolidadoMedidorPrincipal | null }[],
-  huawei: RegistroEnergiaMensual[]
-): { label: string; dimmsKwh: number | null; huaweiKwh: number | null }[] {
-  return buildComparativaGeneracionSeries(dimmsPorPeriodo, huawei).map(({ label, dimmsKwh, huaweiKwh }) => ({
-    label,
-    dimmsKwh,
-    huaweiKwh,
-  }))
 }

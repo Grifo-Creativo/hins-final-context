@@ -479,7 +479,10 @@ function ParkEnergyBarChartComparative({
 }: ParkEnergyBarChartComparativeProps) {
   const isMobile = useIsMobile()
   const n = data.length
-  const density = getChartBarDensity(n, isMobile, { forceTooltip: daily })
+  // Tooltip siempre activo: distingue "Sin dato" de 0 también en 1A/TODO.
+  const density = getChartBarDensity(n, isMobile, { forceTooltip: true })
+  // Historial largo (TODO): Recharts calcula el ancho para que las barras no se pisen.
+  const barSize = !daily && n > 20 ? undefined : density.barSize
 
   return (
     <ChartContainer
@@ -543,14 +546,14 @@ function ParkEnergyBarChartComparative({
           name="Medidor principal"
           fill="var(--chart-1)"
           radius={n <= 16 ? [6, 6, 0, 0] : 0}
-          barSize={density.barSize}
+          barSize={barSize}
         />
         <Bar
           dataKey="huaweiKwh"
           name="FusionSolar"
           fill="var(--chart-1-muted)"
           radius={n <= 16 ? [6, 6, 0, 0] : 0}
-          barSize={density.barSize}
+          barSize={barSize}
         />
       </BarChart>
     </ChartContainer>

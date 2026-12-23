@@ -38,6 +38,7 @@ vi.mock("@/lib/api/energia", () => ({
 
 vi.mock("@/lib/api/medidor-principal", () => ({
   getConsolidadoMedidorPrincipal: vi.fn(),
+  listEnergiaMedidorMensual: vi.fn(),
 }))
 
 vi.mock("@/components/gdd/GddPerformanceView", () => ({
@@ -52,7 +53,7 @@ import { redirect } from "next/navigation"
 import { UnauthorizedError } from "@/lib/api/client"
 import { resolveDashboardContext } from "@/lib/api/dashboard-context"
 import { listEnergia, listEnergiaDiaria } from "@/lib/api/energia"
-import { getConsolidadoMedidorPrincipal } from "@/lib/api/medidor-principal"
+import { getConsolidadoMedidorPrincipal, listEnergiaMedidorMensual } from "@/lib/api/medidor-principal"
 import GddPerformancePage from "@/app/gdd/performance/page"
 import type { ReactElement } from "react"
 
@@ -151,21 +152,43 @@ describe("app/gdd/performance/page", () => {
     expect(redirect).toHaveBeenCalledWith("/login")
   })
 
-  it("passes registrosDimmsPorRango, fetched per-month in parallel for the chart range", async () => {
+  it("passes the whole monthly meter history as medidorMensual to GddPerformanceView, in a single call", async () => {
     vi.mocked(resolveDashboardContext).mockResolvedValue({ proyecto, parque })
-    vi.mocked(listEnergia).mockResolvedValue([
-      { periodo: "2026-07", energiaMesKwh: 100, ingresoMes: 1 },
-      { periodo: "2026-08", energiaMesKwh: 110, ingresoMes: 1 },
-      { periodo: "2026-09", energiaMesKwh: 120, ingresoMes: 1 },
-    ])
+    vi.mocked(listEnergia).mockResolvedValue([])
     vi.mocked(listEnergiaDiaria).mockResolvedValue([])
-    vi.mocked(getConsolidadoMedidorPrincipal).mockResolvedValue(null)
+    const registros = [{ periodo: "2024-09", energiaExportadaKwh: 50 }]
+    vi.mocked(listEnergiaMedidorMensual).mockResolvedValue(registros)
 
     const element = await GddPerformancePage({ searchParams: Promise.resolve({ proyectoId: "proy-1" }) })
-    const props = findViewProps(element)
 
-    expect(Array.isArray(props.registrosDimmsPorRango)).toBe(true)
-    expect((props.registrosDimmsPorRango as unknown[]).length).toBe(3)
-    expect(getConsolidadoMedidorPrincipal).toHaveBeenCalledTimes(4) // 3 range months + 1 current-month card fetch
+    expect(findViewProps(element)).toEqual(
+      expect.objectContaining({ medidorMensual: { status: "ok", registros } })
+    )
+    expect(listEnergiaMedidorMensual).toHaveBeenCalledExactlyOnceWith("parque-1")
+    expect(getConsolidadoMedidorPrincipal).toHaveBeenCalledTimes(1) // solo la card del mes
+  })
+
+  it("passes medidorMensual: error when the monthly meter query fails, without tumbling the page", async () => {
+    vi.mocked(resolveDashboardContext).mockResolvedValue({ proyecto, parque })
+    vi.mocked(listEnergia).mockResolvedValue([])
+    vi.mocked(listEnergiaDiaria).mockResolvedValue([])
+    vi.mocked(listEnergiaMedidorMensual).mockRejectedValueOnce(new Error("boom"))
+
+    const element = await GddPerformancePage({ searchParams: Promise.resolve({ proyectoId: "proy-1" }) })
+
+    expect(findViewProps(element)).toEqual(
+      expect.objectContaining({ medidorMensual: { status: "error" } })
+    )
+  })
+
+  it("redirects to /login when the monthly meter query throws UnauthorizedError", async () => {
+    vi.mocked(resolveDashboardContext).mockResolvedValue({ proyecto, parque })
+    vi.mocked(listEnergia).mockResolvedValue([])
+    vi.mocked(listEnergiaDiaria).mockResolvedValue([])
+    vi.mocked(listEnergiaMedidorMensual).mockRejectedValueOnce(new UnauthorizedError())
+
+    await expect(
+      GddPerformancePage({ searchParams: Promise.resolve({ proyectoId: "proy-1" }) })
+    ).rejects.toThrow("REDIRECT:/login")
   })
 })

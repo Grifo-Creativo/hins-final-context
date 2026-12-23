@@ -3,7 +3,11 @@ import { describe, it, expect, vi, afterEach } from "vitest"
 vi.mock("@/lib/api/client", () => ({ apiFetch: vi.fn() }))
 
 import { apiFetch } from "@/lib/api/client"
-import { getConsolidadoMedidorPrincipal, listRegistrosMedidorPrincipal } from "@/lib/api/medidor-principal"
+import {
+  getConsolidadoMedidorPrincipal,
+  listEnergiaMedidorMensual,
+  listRegistrosMedidorPrincipal,
+} from "@/lib/api/medidor-principal"
 
 const consolidadoDto = {
   desde: "2026-09-01T00:00:00.000Z",
@@ -129,4 +133,32 @@ describe("lib/api/medidor-principal listRegistrosMedidorPrincipal", () => {
 
     expect(result[0]?.energiaActivaExportadaWh).toBeNull()
   })
+})
+
+describe("lib/api/medidor-principal listEnergiaMedidorMensual", () => {
+    it("asks for the monthly series without periodo and coerces decimal strings", async () => {
+      vi.mocked(apiFetch).mockResolvedValue([
+        { periodo: "2026-03", energiaExportadaKwh: 1234.5 },
+        { periodo: "2026-04", energiaExportadaKwh: "99.5" },
+        { periodo: "2026-05", energiaExportadaKwh: "" },
+        { periodo: "2026-06", energiaExportadaKwh: "n/a" },
+        { fecha: "2026-06-01", energiaExportadaKwh: 1 },
+      ])
+
+      const result = await listEnergiaMedidorMensual("p1")
+
+      expect(apiFetch).toHaveBeenCalledWith("/parques/p1/medidor-principal/energia")
+      expect(result).toEqual([
+        { periodo: "2026-03", energiaExportadaKwh: 1234.5 },
+        { periodo: "2026-04", energiaExportadaKwh: 99.5 },
+        { periodo: "2026-05", energiaExportadaKwh: null },
+        { periodo: "2026-06", energiaExportadaKwh: null },
+      ])
+    })
+
+    it("returns [] on 404 (sin medidor principal)", async () => {
+      vi.mocked(apiFetch).mockResolvedValue(null)
+
+      expect(await listEnergiaMedidorMensual("p1")).toEqual([])
+    })
 })

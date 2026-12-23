@@ -38,9 +38,9 @@ import {
 } from "@/lib/park-energy-series"
 import {
   buildComparativaGeneracionMesActual,
-  getComparativaGeneracionChartRows,
+  buildSerieRango,
 } from "@/lib/energia-comparativa"
-import type { RegistroDimmsMesActual, RegistroDimmsPorPeriodo } from "@/lib/energia-comparativa"
+import type { EstadoMedidorMensual, RegistroDimmsMesActual } from "@/lib/energia-comparativa"
 import type {
   KpisIngresos,
   Parque,
@@ -91,10 +91,10 @@ interface ParkPerformanceViewProps {
    */
   registrosDimmsMesDetalle: RegistroMedidorPrincipal[] | null
   /**
-   * Consolidados DIMMs por mes, uno por período visible en el rango de
-   * gráfico (6M/1A) — fuente principal de la comparativa del gráfico.
+   * Historial mensual del medidor principal — fuente principal de la
+   * comparativa del gráfico 6M/1A/TODO (specs/024).
    */
-  registrosDimmsPorRango: RegistroDimmsPorPeriodo[]
+  medidorMensual: EstadoMedidorMensual
   /** KPIs de ingresos por inyección del mes en curso (alcance PARQUE). Falla aislada: no tumba la pantalla. */
   ingresosKpis: BloqueIngresos<KpisIngresos>
   /** Ingresos por inyección por mes (alcance PARQUE) para el Historial de Generación. */
@@ -109,7 +109,7 @@ export function ParkPerformanceView({
   periodoActual,
   registroDimmsMesActual,
   registrosDimmsMesDetalle,
-  registrosDimmsPorRango,
+  medidorMensual,
   ingresosKpis,
   ingresosMensuales,
 }: ParkPerformanceViewProps) {
@@ -126,8 +126,6 @@ export function ParkPerformanceView({
     [registrosEnergia, periodoActual]
   )
 
-  const energiaLoadFailed = registrosEnergia === null
-
   const comparativaMesActual = useMemo(
     () =>
       buildComparativaGeneracionMesActual(
@@ -140,21 +138,22 @@ export function ParkPerformanceView({
 
   const dimmsMesActualNoDisponible = registroDimmsMesActual.status === "error"
 
-  const comparativaChartRows = useMemo(
-    () => getComparativaGeneracionChartRows(registrosDimmsPorRango, registrosEnergia ?? []),
-    [registrosDimmsPorRango, registrosEnergia]
-  )
-
-  const dimmsRangoNoDisponible =
-    registrosDimmsPorRango.length > 0 && registrosDimmsPorRango.every((r) => r.dato === null)
+  const medidorNoDisponible = medidorMensual.status === "error"
+  const huaweiNoDisponible = registrosEnergia === null
+  const inicioOperaciones = parque.inicioOperaciones ?? parque.fechaPuestaEnMarcha.slice(0, 7)
 
   const comparativeChartData = useMemo(() => {
-    if (period === "1d" || registrosEnergia === null) {
+    if (period !== "6m" && period !== "1a" && period !== "todo") {
       return []
     }
-    const slice = period === "6m" ? -6 : period === "1a" ? -12 : undefined
-    return slice ? comparativaChartRows.slice(slice) : comparativaChartRows
-  }, [period, registrosEnergia, comparativaMesActual, comparativaChartRows])
+    return buildSerieRango({
+      range: period,
+      periodoActual,
+      inicioOperaciones,
+      medidor: medidorMensual.status === "ok" ? medidorMensual.registros : [],
+      huawei: registrosEnergia ?? [],
+    })
+  }, [period, periodoActual, inicioOperaciones, medidorMensual, registrosEnergia])
 
   const generationHistoryRows = useMemo(
     () =>
@@ -269,7 +268,7 @@ export function ParkPerformanceView({
               registrosDimmsActual={registrosDimmsMesDetalle}
               className="h-full min-h-[300px]"
             />
-          ) : energiaLoadFailed ? (
+          ) : huaweiNoDisponible && medidorNoDisponible ? (
             <div className="flex min-h-[300px] w-full flex-1 flex-col items-center justify-center gap-3 text-center">
               <p className="text-sm text-muted-foreground">
                 No se pudo cargar la energía del parque.
@@ -286,9 +285,14 @@ export function ParkPerformanceView({
             </div>
           ) : (
             <div className="min-h-[300px] w-full flex-1">
-              {dimmsRangoNoDisponible && (
+              {medidorNoDisponible && (
                 <p className="mb-2 text-xs text-muted-foreground">
-                  Medidor principal no disponible para este rango — mostrando solo FusionSolar.
+                  Medidor principal no disponible — mostrando solo FusionSolar.
+                </p>
+              )}
+              {huaweiNoDisponible && (
+                <p className="mb-2 text-xs text-muted-foreground">
+                  FusionSolar no disponible — mostrando solo el medidor principal.
                 </p>
               )}
               <ParkEnergyBarChart

@@ -14,4 +14,10 @@ describe("getChartBarDensity", () => {
   it("does not show bar labels on dense charts even with forceTooltip", () => {
     expect(getChartBarDensity(31, false, { forceTooltip: true }).showBarLabels).toBe(false)
   })
+
+  it("spaces x axis labels so long histories stay readable", () => {
+    expect(getChartBarDensity(31, false).xAxisInterval).toBe(2)
+    expect(getChartBarDensity(48, false).xAxisInterval).toBe(3)
+    expect(getChartBarDensity(60, false).xAxisInterval).toBe(4)
+  })
 })

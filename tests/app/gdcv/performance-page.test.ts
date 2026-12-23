@@ -42,6 +42,7 @@ vi.mock("@/lib/api/socios", () => ({
 
 vi.mock("@/lib/api/medidor-principal", () => ({
   getConsolidadoMedidorPrincipal: vi.fn(),
+  listEnergiaMedidorMensual: vi.fn(),
 }))
 
 vi.mock("@/components/gdcv/GdcvPerformanceView", () => ({
@@ -57,7 +58,7 @@ import { UnauthorizedError } from "@/lib/api/client"
 import { resolveDashboardContext } from "@/lib/api/dashboard-context"
 import { listEnergia, listEnergiaDiaria } from "@/lib/api/energia"
 import { listSocios } from "@/lib/api/socios"
-import { getConsolidadoMedidorPrincipal } from "@/lib/api/medidor-principal"
+import { getConsolidadoMedidorPrincipal, listEnergiaMedidorMensual } from "@/lib/api/medidor-principal"
 import { getIngresosKpis, getIngresosPorSocio } from "@/lib/api/ingresos"
 import { getCurrentRole } from "@/lib/api/guards"
 import { GdcvPerformancePage } from "@/components/gdcv/GdcvPerformancePage"
@@ -289,25 +290,47 @@ describe("app/gdcv/performance/page", () => {
     ).rejects.toThrow("REDIRECT:/login")
   })
 
-  it("passes registrosDimmsPorRango, fetched per-month in parallel for the chart range, to GdcvPerformanceView", async () => {
+  it("passes the whole monthly meter history as medidorMensual to GdcvPerformanceView, in a single call", async () => {
     vi.mocked(resolveDashboardContext).mockResolvedValue({ proyecto, parque })
-    vi.mocked(listEnergia).mockResolvedValue([
-      { periodo: "2026-07", energiaMesKwh: 100, ingresoMes: 1 },
-      { periodo: "2026-08", energiaMesKwh: 110, ingresoMes: 1 },
-      { periodo: "2026-09", energiaMesKwh: 120, ingresoMes: 1 },
-    ])
+    vi.mocked(listEnergia).mockResolvedValue([])
     vi.mocked(listEnergiaDiaria).mockResolvedValue([])
     vi.mocked(listSocios).mockResolvedValue([])
-    vi.mocked(getConsolidadoMedidorPrincipal).mockResolvedValue(null)
+    const registros = [{ periodo: "2024-09", energiaExportadaKwh: 50 }]
+    vi.mocked(listEnergiaMedidorMensual).mockResolvedValue(registros)
 
     const element = await GdcvPerformancePage({ searchParams: Promise.resolve({ proyectoId: "proy-1" }), modelo: "GDCV" })
-    const props = findViewProps(element)
 
-    expect(Array.isArray(props.registrosDimmsPorRango)).toBe(true)
-    expect((props.registrosDimmsPorRango as unknown[]).length).toBeGreaterThan(0)
-    expect(getConsolidadoMedidorPrincipal).toHaveBeenCalledTimes(
-      (props.registrosDimmsPorRango as unknown[]).length + 1 // +1 for the current-month card fetch
+    expect(findViewProps(element)).toEqual(
+      expect.objectContaining({ medidorMensual: { status: "ok", registros } })
     )
+    expect(listEnergiaMedidorMensual).toHaveBeenCalledExactlyOnceWith("parque-1")
+    expect(getConsolidadoMedidorPrincipal).toHaveBeenCalledTimes(1) // solo la card del mes
+  })
+
+  it("passes medidorMensual: error when the monthly meter query fails, without tumbling the page", async () => {
+    vi.mocked(resolveDashboardContext).mockResolvedValue({ proyecto, parque })
+    vi.mocked(listEnergia).mockResolvedValue([])
+    vi.mocked(listEnergiaDiaria).mockResolvedValue([])
+    vi.mocked(listSocios).mockResolvedValue([])
+    vi.mocked(listEnergiaMedidorMensual).mockRejectedValueOnce(new Error("boom"))
+
+    const element = await GdcvPerformancePage({ searchParams: Promise.resolve({ proyectoId: "proy-1" }), modelo: "GDCV" })
+
+    expect(findViewProps(element)).toEqual(
+      expect.objectContaining({ medidorMensual: { status: "error" } })
+    )
+  })
+
+  it("redirects to /login when the monthly meter query throws UnauthorizedError", async () => {
+    vi.mocked(resolveDashboardContext).mockResolvedValue({ proyecto, parque })
+    vi.mocked(listEnergia).mockResolvedValue([])
+    vi.mocked(listEnergiaDiaria).mockResolvedValue([])
+    vi.mocked(listSocios).mockResolvedValue([])
+    vi.mocked(listEnergiaMedidorMensual).mockRejectedValueOnce(new UnauthorizedError())
+
+    await expect(
+      GdcvPerformancePage({ searchParams: Promise.resolve({ proyectoId: "proy-1" }), modelo: "GDCV" })
+    ).rejects.toThrow("REDIRECT:/login")
   })
   describe("ingresos por inyección (specs/015)", () => {
     beforeEach(() => {

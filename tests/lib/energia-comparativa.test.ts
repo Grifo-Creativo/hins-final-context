@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest"
 import {
   buildComparativaGeneracionMesActual,
-  buildComparativaGeneracionSeries,
+  buildSerieRango,
   buildComparativaGeneracionDiaria,
   buildComparativaGeneracionMensualDiaria,
 } from "@/lib/energia-comparativa"
@@ -58,53 +58,61 @@ describe("lib/energia-comparativa", () => {
     })
   })
 
-  describe("buildComparativaGeneracionSeries", () => {
-    it("aligns DIMMs and Huawei points by periodo, sorted ascending", () => {
-      const dimmsPorPeriodo = [dimms("2026-08", 800), dimms("2026-07", 700)]
-      const huawei: RegistroEnergiaMensual[] = [
-        { periodo: "2026-07", energiaMesKwh: 650, ingresoMes: 10 },
-        { periodo: "2026-08", energiaMesKwh: 750, ingresoMes: 10 },
-      ]
+  describe("buildSerieRango", () => {
+    const medidorMes = (periodo: string, energiaExportadaKwh: number | null) => ({ periodo, energiaExportadaKwh })
+    const huaweiMes = (periodo: string, energiaMesKwh: number | null) =>
+      ({ periodo, energiaMesKwh }) as RegistroEnergiaMensual
+    const base = {
+      periodoActual: "2026-03",
+      inicioOperaciones: "2024-07",
+      medidor: [medidorMes("2026-02", 0), medidorMes("2024-09", 50)],
+      huawei: [huaweiMes("2026-03", 120)],
+    }
 
-      const series = buildComparativaGeneracionSeries(dimmsPorPeriodo, huawei)
+    it("6m: six consecutive months ending in periodoActual, crossing the year", () => {
+      const serie = buildSerieRango({ ...base, range: "6m" })
 
-      expect(series).toEqual([
-        { periodo: "2026-07", label: "Julio 2026", dimmsKwh: 700, huaweiKwh: 650 },
-        { periodo: "2026-08", label: "Agosto 2026", dimmsKwh: 800, huaweiKwh: 750 },
-      ])
+      expect(serie.map((p) => p.label)).toEqual(["Oct 25", "Nov 25", "Dic 25", "Ene 26", "Feb 26", "Mar 26"])
     })
 
-    it("leaves a gap (null) for a period present in Huawei but missing in DIMMs", () => {
-      const dimmsPorPeriodo = [dimms("2026-08", 800)]
-      const huawei: RegistroEnergiaMensual[] = [
-        { periodo: "2026-07", energiaMesKwh: 650, ingresoMes: 10 },
-        { periodo: "2026-08", energiaMesKwh: 750, ingresoMes: 10 },
-      ]
+    it("1a: twelve months, gaps as null, real zero kept", () => {
+      const serie = buildSerieRango({ ...base, range: "1a" })
 
-      const series = buildComparativaGeneracionSeries(dimmsPorPeriodo, huawei)
-
-      expect(series.find((p) => p.periodo === "2026-07")).toEqual({
-        periodo: "2026-07",
-        label: "Julio 2026",
-        dimmsKwh: null,
-        huaweiKwh: 650,
-      })
+      expect(serie).toHaveLength(12)
+      expect(serie[0]).toEqual({ label: "Abr 25", dimmsKwh: null, huaweiKwh: null })
+      expect(serie[10]).toEqual({ label: "Feb 26", dimmsKwh: 0, huaweiKwh: null })
+      expect(serie[11]).toEqual({ label: "Mar 26", dimmsKwh: null, huaweiKwh: 120 })
     })
 
-    it("leaves a gap (null) for a period present in DIMMs but missing in Huawei", () => {
-      const dimmsPorPeriodo = [dimms("2026-07", 700), dimms("2026-08", 800)]
-      const huawei: RegistroEnergiaMensual[] = [
-        { periodo: "2026-08", energiaMesKwh: 750, ingresoMes: 10 },
-      ]
+    it("returns the full window for a park younger than it", () => {
+      expect(buildSerieRango({ ...base, range: "1a", inicioOperaciones: "2026-01" })).toHaveLength(12)
+    })
 
-      const series = buildComparativaGeneracionSeries(dimmsPorPeriodo, huawei)
+    it("returns [] when the window has no value at all", () => {
+      expect(
+        buildSerieRango({ ...base, range: "6m", medidor: [], huawei: [huaweiMes("2026-03", null)] })
+      ).toEqual([])
+    })
 
-      expect(series.find((p) => p.periodo === "2026-07")).toEqual({
-        periodo: "2026-07",
-        label: "Julio 2026",
-        dimmsKwh: 700,
-        huaweiKwh: null,
-      })
+    it("todo: every month from inicioOperaciones, including meter data older than 12 months", () => {
+      const serie = buildSerieRango({ ...base, range: "todo" })
+
+      expect(serie).toHaveLength(21)
+      expect(serie[0].label).toBe("Jul 24")
+      expect(serie[2]).toEqual({ label: "Sep 24", dimmsKwh: 50, huaweiKwh: null })
+      expect(serie[20].label).toBe("Mar 26")
+    })
+
+    it("todo: starts earlier when there is data before inicioOperaciones", () => {
+      const serie = buildSerieRango({ ...base, range: "todo", inicioOperaciones: "2025-01" })
+
+      expect(serie[0]).toEqual({ label: "Sep 24", dimmsKwh: 50, huaweiKwh: null })
+    })
+
+    it("todo: future start without data returns []", () => {
+      expect(
+        buildSerieRango({ ...base, range: "todo", inicioOperaciones: "2027-01", medidor: [], huawei: [] })
+      ).toEqual([])
     })
   })
 

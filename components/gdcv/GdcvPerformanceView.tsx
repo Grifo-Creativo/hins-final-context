@@ -44,9 +44,9 @@ import {
 } from "@/lib/park-energy-series"
 import {
   buildComparativaGeneracionMesActual,
-  getComparativaGeneracionChartRows,
+  buildSerieRango,
 } from "@/lib/energia-comparativa"
-import type { RegistroDimmsMesActual, RegistroDimmsPorPeriodo } from "@/lib/energia-comparativa"
+import type { EstadoMedidorMensual, RegistroDimmsMesActual } from "@/lib/energia-comparativa"
 import { energiaComparativaChartConfig } from "@/data/chart-config"
 import type {
   IngresosPorSocio,
@@ -102,10 +102,10 @@ interface GdcvPerformanceViewProps {
    */
   registrosDimmsMesDetalle: RegistroMedidorPrincipal[] | null
   /**
-   * Consolidados DIMMs por mes, uno por período visible en el rango de
-   * gráfico (6M/1A) — fuente principal de la comparativa del gráfico.
+   * Historial mensual del medidor principal — fuente principal de la
+   * comparativa del gráfico 6M/1A/TODO (specs/024).
    */
-  registrosDimmsPorRango: RegistroDimmsPorPeriodo[]
+  medidorMensual: EstadoMedidorMensual
   /** KPIs de ingresos por inyección del mes en curso (alcance PARQUE). Falla aislada. */
   ingresosKpis: BloqueIngresos<KpisIngresos>
   /** Ingresos por socio del mes (alcance SOCIOS, solo HINS Admin/AGC). Falla aislada. */
@@ -124,7 +124,7 @@ export function GdcvPerformanceView({
   socios,
   registroDimmsMesActual,
   registrosDimmsMesDetalle,
-  registrosDimmsPorRango,
+  medidorMensual,
   ingresosKpis,
   ingresosPorSocio,
   verSocios,
@@ -154,8 +154,6 @@ export function GdcvPerformanceView({
     () => getRegistroDelMesActual(registrosEnergia ?? [], periodoActual),
     [registrosEnergia, periodoActual]
   )
-
-  const energiaLoadFailed = registrosEnergia === null
 
   const monthlyGenerationFailed = registrosEnergiaDiaria === null
 
@@ -195,21 +193,22 @@ export function GdcvPerformanceView({
 
   const dimmsMesActualNoDisponible = registroDimmsMesActual.status === "error"
 
-  const comparativaChartRows = useMemo(
-    () => getComparativaGeneracionChartRows(registrosDimmsPorRango, registrosEnergia ?? []),
-    [registrosDimmsPorRango, registrosEnergia]
-  )
-
-  const dimmsRangoNoDisponible =
-    registrosDimmsPorRango.length > 0 && registrosDimmsPorRango.every((r) => r.dato === null)
+  const medidorNoDisponible = medidorMensual.status === "error"
+  const huaweiNoDisponible = registrosEnergia === null
+  const inicioOperaciones = parque.inicioOperaciones ?? parque.fechaPuestaEnMarcha.slice(0, 7)
 
   const comparativeChartData = useMemo(() => {
-    if (chartRange === "1d" || registrosEnergia === null) {
+    if (chartRange !== "6m" && chartRange !== "1a" && chartRange !== "todo") {
       return []
     }
-    const slice = chartRange === "6m" ? -6 : chartRange === "1a" ? -12 : undefined
-    return slice ? comparativaChartRows.slice(slice) : comparativaChartRows
-  }, [chartRange, registrosEnergia, comparativaMesActual, comparativaChartRows])
+    return buildSerieRango({
+      range: chartRange,
+      periodoActual,
+      inicioOperaciones,
+      medidor: medidorMensual.status === "ok" ? medidorMensual.registros : [],
+      huawei: registrosEnergia ?? [],
+    })
+  }, [chartRange, periodoActual, inicioOperaciones, medidorMensual, registrosEnergia])
 
   useEffect(() => {
     if (chartRange !== "1d") return
@@ -321,7 +320,7 @@ export function GdcvPerformanceView({
               registrosDimmsActual={registrosDimmsMesDetalle}
               className="h-full min-h-[300px]"
             />
-          ) : energiaLoadFailed ? (
+          ) : huaweiNoDisponible && medidorNoDisponible ? (
             <div className="flex min-h-[300px] w-full flex-1 flex-col items-center justify-center gap-3 text-center">
               <p className="text-sm text-muted-foreground">
                 No se pudo cargar la energía del parque.
@@ -338,9 +337,14 @@ export function GdcvPerformanceView({
             </div>
           ) : (
             <div className="min-h-[300px] w-full flex-1">
-              {dimmsRangoNoDisponible && (
+              {medidorNoDisponible && (
                 <p className="mb-2 text-xs text-muted-foreground">
-                  Medidor principal no disponible para este rango — mostrando solo FusionSolar.
+                  Medidor principal no disponible — mostrando solo FusionSolar.
+                </p>
+              )}
+              {huaweiNoDisponible && (
+                <p className="mb-2 text-xs text-muted-foreground">
+                  FusionSolar no disponible — mostrando solo el medidor principal.
                 </p>
               )}
               <ParkEnergyBarChart

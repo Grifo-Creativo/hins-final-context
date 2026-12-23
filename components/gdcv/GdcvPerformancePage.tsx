@@ -6,14 +6,18 @@ import { resolveDashboardContext, type DashboardContext } from "@/lib/api/dashbo
 import { UnauthorizedError } from "@/lib/api/client"
 import { listEnergia, listEnergiaDiaria } from "@/lib/api/energia"
 import { listSocios } from "@/lib/api/socios"
-import { getConsolidadoMedidorPrincipal, listRegistrosMedidorPrincipal } from "@/lib/api/medidor-principal"
+import {
+  getConsolidadoMedidorPrincipal,
+  listEnergiaMedidorMensual,
+  listRegistrosMedidorPrincipal,
+} from "@/lib/api/medidor-principal"
 import { getArgentinaMonthRangeIso } from "@/lib/argentina-day-range"
 import { getIngresosKpis, getIngresosPorSocio } from "@/lib/api/ingresos"
 import { cargarBloqueIngresos } from "@/lib/ingresos-bloque"
 import { getCurrentRole } from "@/lib/api/guards"
 import { puedeVerSocios } from "@/lib/ingresos-permisos"
 import { puedeEditarParque } from "@/lib/parque-permisos"
-import type { RegistroDimmsMesActual, RegistroDimmsPorPeriodo } from "@/lib/energia-comparativa"
+import type { EstadoMedidorMensual, RegistroDimmsMesActual } from "@/lib/energia-comparativa"
 import type {
   RegistroEnergiaDiario,
   RegistroEnergiaMensual,
@@ -136,33 +140,18 @@ async function loadRegistrosDimmsMesDetalle(
 }
 
 /**
- * El endpoint DIMMs consolidado solo devuelve el total de un único período
- * por llamada (ver research.md Decision 2) — se pide uno por mes visible en
- * el rango de gráfico (acotado a los últimos 12 meses de registrosEnergia),
- * en paralelo. Cada período fallido individualmente queda como `dato: null`
- * (mismo tratamiento que "sin datos" para ese punto del gráfico).
+ * Historial mensual del medidor principal para el gráfico 6M/1A/TODO
+ * (specs/024). Falla aislada: el gráfico muestra igual la serie de FusionSolar.
  */
-async function loadRegistrosDimmsPorRango(
-  parqueId: string,
-  registrosEnergia: RegistroEnergiaMensual[] | null
-): Promise<RegistroDimmsPorPeriodo[]> {
-  const periodos = [...new Set((registrosEnergia ?? []).map((r) => r.periodo))]
-    .sort((a, b) => a.localeCompare(b))
-    .slice(-12)
-
-  return Promise.all(
-    periodos.map(async (periodo) => {
-      try {
-        const dato = await getConsolidadoMedidorPrincipal(parqueId, periodo)
-        return { periodo, dato }
-      } catch (error) {
-        if (error instanceof UnauthorizedError) {
-          redirect("/login")
-        }
-        return { periodo, dato: null }
-      }
-    })
-  )
+async function loadMedidorMensual(parqueId: string): Promise<EstadoMedidorMensual> {
+  try {
+    return { status: "ok", registros: await listEnergiaMedidorMensual(parqueId) }
+  } catch (error) {
+    if (error instanceof UnauthorizedError) {
+      redirect("/login")
+    }
+    return { status: "error" }
+  }
 }
 
 export async function GdcvPerformancePage({ searchParams, modelo }: GdcvPerformancePageProps) {
@@ -188,6 +177,7 @@ export async function GdcvPerformancePage({ searchParams, modelo }: GdcvPerforma
     { socios },
     registroDimmsMesActual,
     registrosDimmsMesDetalle,
+    medidorMensual,
     ingresosKpis,
     ingresosPorSocio,
   ] = await Promise.all([
@@ -196,6 +186,7 @@ export async function GdcvPerformancePage({ searchParams, modelo }: GdcvPerforma
     verSocios ? loadSocios(context.parque.id) : Promise.resolve({ socios: [] as Socio[] }),
     loadRegistroDimmsMesActual(context.parque.id, periodoActual),
     loadRegistrosDimmsMesDetalle(context.parque.id, periodoActual),
+    loadMedidorMensual(context.parque.id),
     // KPIs del parque: alcance PARQUE (medidor principal), mes en curso.
     cargarBloqueIngresos(() => getIngresosKpis(context.parque.id, { alcance: "PARQUE" })),
     // Por socio: alcance SOCIOS, bloque aislado (HINS_ADMIN/AGC; 403 → "sin-acceso").
@@ -203,8 +194,6 @@ export async function GdcvPerformancePage({ searchParams, modelo }: GdcvPerforma
       ? cargarBloqueIngresos(() => getIngresosPorSocio(context.parque.id))
       : Promise.resolve({ status: "sin-acceso" } as const),
   ])
-
-  const registrosDimmsPorRango = await loadRegistrosDimmsPorRango(context.parque.id, registrosEnergia)
 
   return (
     <div className="flex flex-col gap-4 sm:gap-6">
@@ -219,7 +208,7 @@ export async function GdcvPerformancePage({ searchParams, modelo }: GdcvPerforma
         socios={socios}
         registroDimmsMesActual={registroDimmsMesActual}
         registrosDimmsMesDetalle={registrosDimmsMesDetalle}
-        registrosDimmsPorRango={registrosDimmsPorRango}
+        medidorMensual={medidorMensual}
         ingresosKpis={ingresosKpis}
         ingresosPorSocio={ingresosPorSocio}
         verSocios={verSocios}
